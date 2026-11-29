@@ -1,76 +1,126 @@
 import os
 import sqlite3
 from contextlib import contextmanager
+from pathlib import Path
 
-DB_PATH = os.environ.get(
-    'QS_DB',
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), 'queue.db'))
+BASE_DIR = Path(__file__).resolve().parent
+DB_PATH = os.getenv("QS_DB", str(BASE_DIR / "queue.db"))
 
 
 @contextmanager
-def connect():
-    """Open the database, save changes if all went well, always close."""
-    conn = sqlite3.connect(DB_PATH, timeout=10)
-    conn.row_factory = sqlite3.Row   # lets us read rows like dictionaries
+def connect(immediate=False):
+    conn = sqlite3.connect(
+        DB_PATH,
+        timeout=30,
+        check_same_thread=False
+    )
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys=ON")
+    conn.execute("PRAGMA busy_timeout=30000")
+    conn.execute("PRAGMA journal_mode=WAL")
+
     try:
+        if immediate:
+            conn.execute("BEGIN IMMEDIATE")
+
         yield conn
         conn.commit()
+
     except Exception:
         conn.rollback()
         raise
+
     finally:
         conn.close()
 
 
 def init():
     with connect() as c:
-        c.execute('PRAGMA journal_mode=WAL')
-        c.executescript('''
-        CREATE TABLE IF NOT EXISTS venues (
+        c.executescript("""
+        CREATE TABLE IF NOT EXISTS venues(
             id TEXT PRIMARY KEY,
             name TEXT NOT NULL,
-            kind TEXT DEFAULT 'clinic',
-            counters INTEGER DEFAULT 1,
-            avg_service REAL DEFAULT 8.0,
-            status TEXT DEFAULT 'open',
+            kind TEXT DEFAULT 'General',
+            counters INTEGER NOT NULL DEFAULT 1,
+            avg_service REAL NOT NULL DEFAULT 5,
+            status TEXT NOT NULL DEFAULT 'open',
             notice TEXT DEFAULT '',
-            delay_min REAL DEFAULT 0
+            delay_min INTEGER DEFAULT 0
         );
-        CREATE TABLE IF NOT EXISTS tokens (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+        CREATE TABLE IF NOT EXISTS tokens(
+            id TEXT PRIMARY KEY,
             venue_id TEXT NOT NULL,
             number INTEGER NOT NULL,
-            name TEXT,
-            phone TEXT,
+            name TEXT NOT NULL,
+            phone TEXT NOT NULL,
             priority INTEGER DEFAULT 0,
             travel_min INTEGER DEFAULT 15,
-            status TEXT DEFAULT 'waiting',
+            status TEXT NOT NULL DEFAULT 'waiting',
             joined_at TEXT NOT NULL,
             called_at TEXT,
             finished_at TEXT,
-            alerted_leave INTEGER DEFAULT 0,
             asked_still INTEGER DEFAULT 0,
-            asked_at TEXT
+            asked_at TEXT,
+            access_key_hash TEXT
         );
-        CREATE TABLE IF NOT EXISTS messages (
+
+        CREATE TABLE IF NOT EXISTS messages(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            token_id INTEGER NOT NULL,
-            venue_id TEXT,
+            token_id TEXT NOT NULL,
+            venue_id TEXT NOT NULL,
             text TEXT NOT NULL,
-            kind TEXT,
+            kind TEXT DEFAULT 'info',
             created_at TEXT NOT NULL
         );
-        ''')
 
+        CREATE INDEX IF NOT EXISTS idx_tokens_queue
+        ON tokens(venue_id, status, priority DESC, number);
 
-def seed():
-    """Add 3 demo venues if the table is empty."""
-    with connect() as c:
-        n = c.execute('SELECT COUNT(*) FROM venues').fetchone()[0]
-        if n == 0:
-            c.executemany(
-                'INSERT INTO venues (id, name, kind, counters, avg_service) '
-                'VALUES (?,?,?,?,?)',
-                [('clinic-raman', "Dr. Raman's Clinic", 'clinic', 1, 8.0),
-                 ('lab-sharma', 'Sharma Pathology Lab', 'lab', 2, 6.0),
-                 ('aadhaar-ward5', 'Aadhaar Centre, Ward 5', 'govt', 3, 10.0)])
+        CREATE INDEX IF NOT EXISTS idx_messages_token
+        ON messages(token_id, id);
+        """)
+
+        # Add the access-key column to older databases safely.
+        columns = {
+            row["name"]
+            for row in c.execute(
+                "PRAGMA table_info(tokens)"
+            ).fetchall()
+        }
+
+        if "access_key_hash" not in columns:
+            c.execute(
+                "ALTER TABLE tokens ADD COLUMN access_key_hash TEXT"
+            )
+
+        venues = [
+            (
+                "clinic-raman",
+                "Dr. Raman's Clinic",
+                "Clinic",
+                2,
+                5
+            ),
+            (
+                "lab-sharma",
+                "Sharma Pathology Lab",
+                "Laboratory",
+                2,
+                4
+            ),
+            (
+                "aadhaar-ward5",
+                "Aadhaar Centre, Ward 5",
+                "Service Centre",
+                3,
+                6
+            )
+        ]
+
+        for venue in venues:
+            c.execute("""
+                INSERT OR IGNORE INTO venues
+                (id, name, kind, counters, avg_service)
+                VALUES (?, ?, ?, ?, ?)
+            """, venue)

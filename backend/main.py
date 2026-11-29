@@ -1,235 +1,529 @@
-
-import asyncio
 import os
-from contextlib import asynccontextmanager
+import time
+import asyncio
 
-from fastapi import FastAPI, HTTPException
+from collections import defaultdict, deque
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import (
+    FastAPI,
+    HTTPException,
+    Header,
+    Request
+)
+
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from dotenv import load_dotenv
 
-import db
-import services as s
+from db import init
+from auth import (
+    make_session,
+    require_role,
+    require_customer
+)
+
+import services
 from loop import alert_loop
 
 
-# ---------- Startup and shutdown ----------
+ROOT = Path(__file__).resolve().parent.parent
+
+load_dotenv(ROOT / ".env")
+
+attempts = defaultdict(deque)
+
+
+def rate_limit(request, bucket, limit=10, window=60):
+    ip = (
+        request.client.host
+        if request.client
+        else "unknown"
+    )
+
+    queue = attempts[(bucket, ip)]
+    current = time.monotonic()
+
+    while queue and current - queue[0] > window:
+        queue.popleft()
+
+    if len(queue) >= limit:
+        raise HTTPException(
+            429,
+            "Too many attempts. Wait one minute."
+        )
+
+    queue.append(current)
+
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
-    db.init()
-    db.seed()
+async def lifespan(app):
+    init()
 
-    alert_task = asyncio.create_task(alert_loop())
+    task = asyncio.create_task(alert_loop())
 
     yield
 
-    alert_task.cancel()
-    try:
-        await alert_task
-    except asyncio.CancelledError:
-        pass
+    task.cancel()
 
 
 app = FastAPI(
     title="QueueSense API",
-    description="Smart queue management and waiting-time prediction system",
-    version="1.0.0",
+    version="2.0.0",
     lifespan=lifespan
 )
 
 
-# ---------- CORS ----------
+origins = [
+    item.strip()
+    for item in os.getenv(
+        "QS_CORS_ORIGINS",
+        "http://127.0.0.1:8000,http://localhost:8000"
+    ).split(",")
+    if item.strip()
+]
+
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"]
+    allow_origins=origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type"]
 )
 
 
-# ---------- Error handling ----------
+# -------------------------
+# REQUEST MODELS
+# -------------------------
 
-@app.exception_handler(s.QueueError)
-async def queue_error_handler(request, exc):
-    raise HTTPException(
-        status_code=exc.status,
-        detail=exc.message
+class Login(BaseModel):
+    password: str = Field(
+        min_length=1,
+        max_length=200
     )
 
 
-# ---------- Request models ----------
-
-class JoinRequest(BaseModel):
+class Join(BaseModel):
     venue_id: str
-    name: str
-    phone: str
+
+    name: str = Field(
+        min_length=2,
+        max_length=60
+    )
+
+    phone: str = Field(
+        min_length=7,
+        max_length=15
+    )
+
     priority: bool = False
-    travel_min: int = 15
+
+    travel_min: int = Field(
+        default=15,
+        ge=0,
+        le=180
+    )
 
 
-class CancelRequest(BaseModel):
-    phone: str
+class VenueSetting(BaseModel):
+    value: str | int
 
 
-class VenueRequest(BaseModel):
-    name: str
-    kind: str = "clinic"
-    counters: int = 1
-    avg_service: float = 8.0
+# -------------------------
+# HEALTH CHECK
+# -------------------------
 
-
-class StatusRequest(BaseModel):
-    status: str
-
-
-class NoticeRequest(BaseModel):
-    notice: str
-
-
-class DelayRequest(BaseModel):
-    minutes: float
-
-
-# ---------- Basic endpoint ----------
-
-@app.get("/")
-def home():
+@app.get("/health")
+def health():
     return {
-        "message": "Welcome to QueueSense API",
-        "docs": "/docs"
+        "ok": True,
+        "service": "QueueSense"
     }
 
 
-# ---------- Venue endpoints ----------
+# -------------------------
+# VENUES
+# -------------------------
 
 @app.get("/venues")
-def list_venues():
-    return s.list_venues()
+def venues():
+    return services.venue_list()
 
 
-@app.post("/venues")
-def register_venue(data: VenueRequest):
-    return s.register_venue(
-        data.name,
-        data.kind,
-        data.counters,
-        data.avg_service
+# -------------------------
+# STAFF LOGIN
+# -------------------------
+
+@app.post("/auth/staff/login")
+def staff_login(
+    body: Login,
+    request: Request
+):
+    rate_limit(
+        request,
+        "staff-login",
+        8
     )
 
-
-@app.post("/venues/{venue_id}/status")
-def set_venue_status(venue_id: str, data: StatusRequest):
-    s.set_venue_status(venue_id, data.status)
-    return {"ok": True}
-
-
-@app.post("/venues/{venue_id}/notice")
-def set_venue_notice(venue_id: str, data: NoticeRequest):
-    s.set_notice(venue_id, data.notice)
-    return {"ok": True}
-
-
-@app.post("/venues/{venue_id}/delay")
-def set_venue_delay(venue_id: str, data: DelayRequest):
-    s.set_delay(venue_id, data.minutes)
-    return {"ok": True}
-
-
-# ---------- Queue endpoints ----------
-
-@app.post("/join")
-def join_queue(data: JoinRequest):
-    return s.join(
-        data.venue_id,
-        data.name,
-        data.phone,
-        data.priority,
-        data.travel_min
+    expected = os.getenv(
+        "QS_STAFF_PASSWORD",
+        ""
     )
 
+    if not expected or body.password != expected:
+        raise HTTPException(
+            401,
+            "Incorrect staff password or staff password is not configured"
+        )
 
-@app.get("/status/{token_id}")
-def get_status(token_id: int):
-    return s.status(token_id)
-
-
-@app.get("/my-token")
-def get_my_token(phone: str):
-    return s.my_token(phone)
-
-
-@app.post("/cancel/{token_id}")
-def cancel_token(token_id: int, data: CancelRequest):
-    return s.cancel(token_id, data.phone)
-
-
-@app.post("/confirm/{token_id}")
-def confirm_token(token_id: int):
-    return s.confirm(token_id)
-
-
-@app.post("/call-next/{venue_id}")
-def call_next(venue_id: str):
-    result = s.call_next(venue_id)
     return {
-        "called": result,
-        "message": "Next person called" if result else "No one is waiting"
+        "access_token": make_session("staff"),
+        "token_type": "bearer",
+        "expires_in": 28800
     }
 
 
-@app.get("/queue/{venue_id}")
-def get_queue(venue_id: str):
-    return s.queue_view(venue_id)
+# -------------------------
+# ADMIN LOGIN
+# -------------------------
+
+@app.post("/auth/admin/login")
+def admin_login(
+    body: Login,
+    request: Request
+):
+    rate_limit(
+        request,
+        "admin-login",
+        5
+    )
+
+    expected = os.getenv(
+        "QS_ADMIN_PASSWORD",
+        ""
+    )
+
+    if not expected or body.password != expected:
+        raise HTTPException(
+            401,
+            "Incorrect admin password or admin password is not configured"
+        )
+
+    return {
+        "access_token": make_session("admin"),
+        "token_type": "bearer",
+        "expires_in": 28800
+    }
 
 
-@app.get("/waiting/{venue_id}")
-def get_waiting(venue_id: str):
-    return s.waiting(venue_id)
+# -------------------------
+# CUSTOMER JOIN
+# -------------------------
+
+@app.post("/join")
+def join(
+    body: Join,
+    request: Request
+):
+    rate_limit(
+        request,
+        "join",
+        20
+    )
+
+    return services.join(
+        body.venue_id,
+        body.name,
+        body.phone,
+        body.priority,
+        body.travel_min
+    )
 
 
-# ---------- Messages and alerts ----------
+# -------------------------
+# CUSTOMER STATUS
+# -------------------------
+
+@app.get("/status/{token_id}")
+def status(
+    token_id: str,
+    authorization: str | None = Header(default=None)
+):
+    require_customer(
+        token_id,
+        authorization
+    )
+
+    return services.customer_status(token_id)
+
+
+# -------------------------
+# CUSTOMER MESSAGES
+# -------------------------
 
 @app.get("/messages/{token_id}")
-def get_messages(token_id: int, after: int = 0):
-    return s.get_messages(token_id, after)
+def get_messages(
+    token_id: str,
+    after: int = 0,
+    authorization: str | None = Header(default=None)
+):
+    require_customer(
+        token_id,
+        authorization
+    )
+
+    return services.messages(
+        token_id,
+        after
+    )
 
 
-# ---------- Waiting-time prediction ----------
+# -------------------------
+# CUSTOMER CANCEL
+# -------------------------
 
-@app.get("/predict/{venue_id}")
-def predict_wait(venue_id: str, ahead: int = None):
-    return s.eta_detail(venue_id, ahead)
+@app.post("/cancel/{token_id}")
+def cancel(
+    token_id: str,
+    authorization: str | None = Header(default=None)
+):
+    require_customer(
+        token_id,
+        authorization
+    )
+
+    return services.cancel(token_id)
 
 
-# ---------- Demo simulation ----------
+# -------------------------
+# CUSTOMER CONFIRMATION
+# -------------------------
+
+@app.post("/confirm/{token_id}")
+def confirm(
+    token_id: str,
+    authorization: str | None = Header(default=None)
+):
+    require_customer(
+        token_id,
+        authorization
+    )
+
+    return services.confirm(token_id)
+
+
+# -------------------------
+# PUBLIC QUEUE
+# -------------------------
+
+@app.get("/queue/{venue_id}")
+def queue(venue_id: str):
+    return services.public_queue(venue_id)
+
+
+# -------------------------
+# STAFF QUEUE
+# -------------------------
+
+@app.get("/staff/queue/{venue_id}")
+def staff_queue(
+    venue_id: str,
+    authorization: str | None = Header(default=None)
+):
+    require_role(
+        authorization,
+        {"staff", "admin"}
+    )
+
+    return services.staff_queue(venue_id)
+
+
+# -------------------------
+# CALL NEXT CUSTOMER
+# -------------------------
+
+@app.post("/call-next/{venue_id}")
+def call_next(
+    venue_id: str,
+    authorization: str | None = Header(default=None)
+):
+    require_role(
+        authorization,
+        {"staff", "admin"}
+    )
+
+    return services.call_next(venue_id)
+
+
+# -------------------------
+# FINISH ONE CUSTOMER
+# -------------------------
+
+@app.post("/finish/{token_id}")
+def finish(
+    token_id: str,
+    authorization: str | None = Header(default=None)
+):
+    require_role(
+        authorization,
+        {"staff", "admin"}
+    )
+
+    return services.finish_token(token_id)
+
+
+# -------------------------
+# CHANGE VENUE STATUS
+# -------------------------
+
+@app.post("/venues/{venue_id}/status")
+def venue_status(
+    venue_id: str,
+    body: VenueSetting,
+    authorization: str | None = Header(default=None)
+):
+    require_role(
+        authorization,
+        {"staff", "admin"}
+    )
+
+    if body.value not in ("open", "closed"):
+        raise HTTPException(
+            400,
+            "Status must be open or closed"
+        )
+
+    return services.set_venue(
+        venue_id,
+        "status",
+        body.value
+    )
+
+
+# -------------------------
+# CHANGE VENUE NOTICE
+# -------------------------
+
+@app.post("/venues/{venue_id}/notice")
+def venue_notice(
+    venue_id: str,
+    body: VenueSetting,
+    authorization: str | None = Header(default=None)
+):
+    require_role(
+        authorization,
+        {"staff", "admin"}
+    )
+
+    return services.set_venue(
+        venue_id,
+        "notice",
+        str(body.value)[:300]
+    )
+
+
+# -------------------------
+# CHANGE DELAY
+# -------------------------
+
+@app.post("/venues/{venue_id}/delay")
+def venue_delay(
+    venue_id: str,
+    body: VenueSetting,
+    authorization: str | None = Header(default=None)
+):
+    require_role(
+        authorization,
+        {"staff", "admin"}
+    )
+
+    value = int(body.value)
+
+    if not 0 <= value <= 240:
+        raise HTTPException(
+            400,
+            "Delay must be 0–240 minutes"
+        )
+
+    return services.set_venue(
+        venue_id,
+        "delay_min",
+        value
+    )
+
+
+# -------------------------
+# ADMIN SIMULATION
+# -------------------------
 
 @app.post("/simulate/{venue_id}")
-def simulate_queue(venue_id: str, n: int = 3):
-    n = max(0, min(n, 50))
-    return s.simulate(venue_id, n)
+def simulate(
+    venue_id: str,
+    n: int = 5,
+    authorization: str | None = Header(default=None)
+):
+    require_role(
+        authorization,
+        {"admin"}
+    )
+
+    if not 1 <= n <= 50:
+        raise HTTPException(
+            400,
+            "n must be 1–50"
+        )
+
+    created = []
+
+    for i in range(n):
+        result = services.join(
+            venue_id,
+            f"Demo Customer {i + 1}",
+            f"90000{int(time.time()) % 100000:05d}{i % 10}",
+            False,
+            10
+        )
+
+        created.append(result["token_id"])
+
+    return {
+        "created": len(created),
+        "token_ids": created
+    }
 
 
-# ---------- Admin reset ----------
+# -------------------------
+# DISABLED RESET
+# -------------------------
 
 @app.post("/admin/reset")
-def reset_system():
-    return s.reset()
-
-
-# ---------- Frontend files ----------
-
-WEB_DIR = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)),
-    "..",
-    "web"
-)
-
-if os.path.isdir(WEB_DIR):
-    app.mount(
-        "/",
-        StaticFiles(directory=WEB_DIR, html=True),
-        name="web"
+def reset(
+    authorization: str | None = Header(default=None)
+):
+    require_role(
+        authorization,
+        {"admin"}
     )
+
+    raise HTTPException(
+        403,
+        "Destructive reset is disabled in this build. "
+        "Use normal token completion and 24-hour cleanup."
+    )
+
+
+# -------------------------
+# FRONTEND
+# -------------------------
+
+app.mount(
+    "/",
+    StaticFiles(
+        directory=str(ROOT / "web"),
+        html=True
+    ),
+    name="web"
+)

@@ -1,0 +1,335 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QueueSense | Smart Queue Management</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+
+<body>
+
+<div class="app-shell">
+
+    <aside class="sidebar">
+
+        <div class="brand">
+            <div class="brand-icon">Q</div>
+            <div>
+                <h2>QueueSense</h2>
+                <span>SMART QUEUE SYSTEM</span>
+            </div>
+        </div>
+
+        <div class="sidebar-label">MENU</div>
+
+        <nav class="side-nav">
+            <button class="nav-link active" data-view="home">
+                <span class="nav-icon">▦</span>
+                Overview
+            </button>
+
+            <button class="nav-link" data-view="join">
+                <span class="nav-icon">＋</span>
+                Join a Queue
+            </button>
+
+            <button class="nav-link" data-view="mytoken">
+                <span class="nav-icon">▤</span>
+                My Token
+            </button>
+
+            <button class="nav-link" data-view="staff">
+                <span class="nav-icon">♙</span>
+                Staff Desk
+            </button>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="sidebar-status">
+                <span class="status-dot"></span>
+                <div>
+                    <strong>System Online</strong>
+                    <small>QueueSense is active</small>
+                </div>
+            </div>
+            <p>QueueSense © 2026</p>
+        </div>
+
+    </aside>
+
+
+    <main class="main-area">
+
+        <header class="topbar">
+            <div>
+                <p class="topbar-small">SMART QUEUE MANAGEMENT</p>
+                <h1 id="pageTitle">Overview</h1>
+            </div>
+
+            <div class="topbar-right">
+                <span class="online-indicator">
+                    <span class="status-dot"></span>
+                    Live System
+                </span>
+            </div>
+        </header>
+
+
+        <div class="content-area">
+
+            <!-- HOME -->
+
+            <section id="home" class="view">
+
+                <div class="welcome-section">
+                    <div>
+                        <p class="eyebrow">WELCOME TO QUEUESENSE</p>
+                        <h2>Manage queues smarter.</h2>
+                        <p class="muted">
+                            Monitor service availability and manage
+                            waiting times from one place.
+                        </p>
+                    </div>
+
+                    <button class="primary-button" data-view="join">
+                        + Join a Queue
+                    </button>
+                </div>
+
+
+                <div class="stats-grid">
+
+                    <article class="stat-card">
+                        <div class="stat-icon blue">▦</div>
+                        <div>
+                            <p>Available Services</p>
+                            <h3 id="venueCount">0</h3>
+                        </div>
+                    </article>
+
+                    <article class="stat-card">
+                        <div class="stat-icon orange">◷</div>
+                        <div>
+                            <p>People Waiting</p>
+                            <h3 id="waitingCount">0</h3>
+                        </div>
+                    </article>
+
+                    <article class="stat-card">
+                        <div class="stat-icon green">✓</div>
+                        <div>
+                            <p>Currently Serving</p>
+                            <h3 id="servingCount">0</h3>
+                        </div>
+                    </article>
+
+                </div>
+
+
+                <div class="section-heading">
+                    <div>
+                        <p class="eyebrow">SERVICE LOCATIONS</p>
+                        <h2>Available Services</h2>
+                    </div>
+                    <span class="section-tag">Live Queue Status</span>
+                </div>
+
+                <div id="venues" class="venue-grid"></div>
+
+            </section>
+
+
+            <!-- JOIN QUEUE -->
+
+            <section id="join" class="view hidden">
+
+                <div class="page-intro">
+                    <p class="eyebrow">CUSTOMER SERVICES</p>
+                    <h2>Join a Queue</h2>
+                    <p class="muted">
+                        Enter your details to receive a digital token.
+                    </p>
+                </div>
+
+                <div class="form-card">
+
+                    <div class="form-card-heading">
+                        <div class="stat-icon blue">＋</div>
+                        <div>
+                            <h3>Customer Information</h3>
+                            <p>Fill in the details below.</p>
+                        </div>
+                    </div>
+
+                    <form id="joinForm">
+
+                        <label>
+                            Select Venue
+                            <select id="venueSelect" required></select>
+                        </label>
+
+                        <label>
+                            Your Name
+                            <input id="name" required minlength="2"
+                                   maxlength="60" placeholder="Enter your full name">
+                        </label>
+
+                        <label>
+                            Phone Number
+                            <input id="phone" required minlength="7"
+                                   maxlength="15" placeholder="Enter phone number">
+                        </label>
+
+                        <label>
+                            Estimated Travel Time (minutes)
+                            <input id="travel" type="number" min="0"
+                                   max="180" value="15">
+                        </label>
+
+                        <label class="checkbox-label">
+                            <input id="priority" type="checkbox">
+                            Priority assistance (only if applicable)
+                        </label>
+
+                        <button type="submit" class="primary-button full-button">
+                            Get My Token →
+                        </button>
+
+                    </form>
+
+                    <div id="joinResult"></div>
+
+                </div>
+
+            </section>
+
+
+            <!-- MY TOKEN -->
+
+            <section id="mytoken" class="view hidden">
+
+                <div class="page-intro">
+                    <p class="eyebrow">CUSTOMER DASHBOARD</p>
+                    <h2>My Token</h2>
+                    <p class="muted">
+                        Track your queue position and service status.
+                    </p>
+                </div>
+
+                <div class="form-card">
+
+                    <div class="form-card-heading">
+                        <div class="stat-icon green">▤</div>
+                        <div>
+                            <h3>Find Your Token</h3>
+                            <p>Enter your token credentials.</p>
+                        </div>
+                    </div>
+
+                    <form id="lookupForm">
+
+                        <label>
+                            Token ID
+                            <input id="lookupId" required
+                                   placeholder="Enter your token ID">
+                        </label>
+
+                        <label>
+                            Access Key
+                            <input id="lookupKey" required
+                                   placeholder="Enter your access key">
+                        </label>
+
+                        <button type="submit" class="primary-button full-button">
+                            Find My Token →
+                        </button>
+
+                    </form>
+
+                    <div id="tokenResult"></div>
+
+                </div>
+
+            </section>
+
+
+            <!-- STAFF DESK -->
+
+            <section id="staff" class="view hidden">
+
+                <div class="page-intro">
+                    <p class="eyebrow">STAFF MANAGEMENT</p>
+                    <h2>Staff Desk</h2>
+                    <p class="muted">
+                        Manage customer queues and service operations.
+                    </p>
+                </div>
+
+                <div id="staffLogin" class="form-card">
+
+                    <div class="form-card-heading">
+                        <div class="stat-icon blue">♙</div>
+                        <div>
+                            <h3>Staff Login</h3>
+                            <p>Sign in to access queue controls.</p>
+                        </div>
+                    </div>
+
+                    <label>
+                        Staff Password
+                        <input id="staffPassword" type="password"
+                               placeholder="Enter staff password">
+                    </label>
+
+                    <button id="staffLoginBtn" class="primary-button full-button">
+                        Log In →
+                    </button>
+
+                </div>
+
+
+                <div id="staffPanel" class="form-card hidden">
+
+                    <div class="section-heading">
+                        <div>
+                            <p class="eyebrow">QUEUE CONTROL</p>
+                            <h3>Manage Customers</h3>
+                        </div>
+                        <span class="section-tag">Staff Access</span>
+                    </div>
+
+                    <label>
+                        Select Venue
+                        <select id="staffVenue"></select>
+                    </label>
+
+                    <div class="staff-actions">
+                        <button id="refreshStaff" class="secondary-button">
+                            ↻ Refresh Queue
+                        </button>
+
+                        <button id="callNext" class="primary-button">
+                            Call Next Customer →
+                        </button>
+                    </div>
+
+                    <div id="staffQueue"></div>
+
+                </div>
+
+            </section>
+
+            <div id="toast" role="status"></div>
+
+        </div>
+
+    </main>
+
+</div>
+
+<script src="/app.js"></script>
+
+</body>
+</html>
