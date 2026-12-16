@@ -1,3 +1,4 @@
+
 import os
 import time
 import asyncio
@@ -37,6 +38,7 @@ attempts = defaultdict(deque)
 
 
 def rate_limit(request, bucket, limit=10, window=60):
+
     ip = (
         request.client.host
         if request.client
@@ -60,13 +62,15 @@ def rate_limit(request, bucket, limit=10, window=60):
 
 @asynccontextmanager
 async def lifespan(app):
+
     init()
 
     task = asyncio.create_task(alert_loop())
 
-    yield
-
-    task.cancel()
+    try:
+        yield
+    finally:
+        task.cancel()
 
 
 app = FastAPI(
@@ -95,11 +99,12 @@ app.add_middleware(
 )
 
 
-# -------------------------
+# ============================================================
 # REQUEST MODELS
-# -------------------------
+# ============================================================
 
 class Login(BaseModel):
+
     password: str = Field(
         min_length=1,
         max_length=200
@@ -107,6 +112,7 @@ class Login(BaseModel):
 
 
 class Join(BaseModel):
+
     venue_id: str
 
     name: str = Field(
@@ -119,8 +125,6 @@ class Join(BaseModel):
         max_length=15
     )
 
-    priority: bool = False
-
     travel_min: int = Field(
         default=15,
         ge=0,
@@ -129,39 +133,43 @@ class Join(BaseModel):
 
 
 class VenueSetting(BaseModel):
+
     value: str | int
 
 
-# -------------------------
+# ============================================================
 # HEALTH CHECK
-# -------------------------
+# ============================================================
 
 @app.get("/health")
 def health():
+
     return {
         "ok": True,
         "service": "QueueSense"
     }
 
 
-# -------------------------
+# ============================================================
 # VENUES
-# -------------------------
+# ============================================================
 
 @app.get("/venues")
 def venues():
+
     return services.venue_list()
 
 
-# -------------------------
+# ============================================================
 # STAFF LOGIN
-# -------------------------
+# ============================================================
 
 @app.post("/auth/staff/login")
 def staff_login(
     body: Login,
     request: Request
 ):
+
     rate_limit(
         request,
         "staff-login",
@@ -186,15 +194,16 @@ def staff_login(
     }
 
 
-# -------------------------
+# ============================================================
 # ADMIN LOGIN
-# -------------------------
+# ============================================================
 
 @app.post("/auth/admin/login")
 def admin_login(
     body: Login,
     request: Request
 ):
+
     rate_limit(
         request,
         "admin-login",
@@ -219,15 +228,16 @@ def admin_login(
     }
 
 
-# -------------------------
+# ============================================================
 # CUSTOMER JOIN
-# -------------------------
+# ============================================================
 
 @app.post("/join")
 def join(
     body: Join,
     request: Request
 ):
+
     rate_limit(
         request,
         "join",
@@ -235,23 +245,23 @@ def join(
     )
 
     return services.join(
-        body.venue_id,
-        body.name,
-        body.phone,
-        body.priority,
-        body.travel_min
+        venue_id=body.venue_id,
+        name=body.name,
+        phone=body.phone,
+        travel_min=body.travel_min
     )
 
 
-# -------------------------
+# ============================================================
 # CUSTOMER STATUS
-# -------------------------
+# ============================================================
 
 @app.get("/status/{token_id}")
 def status(
-    token_id: str,
+    token_id: int,
     authorization: str | None = Header(default=None)
 ):
+
     require_customer(
         token_id,
         authorization
@@ -260,16 +270,17 @@ def status(
     return services.customer_status(token_id)
 
 
-# -------------------------
+# ============================================================
 # CUSTOMER MESSAGES
-# -------------------------
+# ============================================================
 
 @app.get("/messages/{token_id}")
 def get_messages(
-    token_id: str,
+    token_id: int,
     after: int = 0,
     authorization: str | None = Header(default=None)
 ):
+
     require_customer(
         token_id,
         authorization
@@ -281,15 +292,16 @@ def get_messages(
     )
 
 
-# -------------------------
+# ============================================================
 # CUSTOMER CANCEL
-# -------------------------
+# ============================================================
 
 @app.post("/cancel/{token_id}")
 def cancel(
-    token_id: str,
+    token_id: int,
     authorization: str | None = Header(default=None)
 ):
+
     require_customer(
         token_id,
         authorization
@@ -298,15 +310,16 @@ def cancel(
     return services.cancel(token_id)
 
 
-# -------------------------
+# ============================================================
 # CUSTOMER CONFIRMATION
-# -------------------------
+# ============================================================
 
 @app.post("/confirm/{token_id}")
 def confirm(
-    token_id: str,
+    token_id: int,
     authorization: str | None = Header(default=None)
 ):
+
     require_customer(
         token_id,
         authorization
@@ -315,24 +328,26 @@ def confirm(
     return services.confirm(token_id)
 
 
-# -------------------------
+# ============================================================
 # PUBLIC QUEUE
-# -------------------------
+# ============================================================
 
 @app.get("/queue/{venue_id}")
 def queue(venue_id: str):
+
     return services.public_queue(venue_id)
 
 
-# -------------------------
+# ============================================================
 # STAFF QUEUE
-# -------------------------
+# ============================================================
 
 @app.get("/staff/queue/{venue_id}")
 def staff_queue(
     venue_id: str,
     authorization: str | None = Header(default=None)
 ):
+
     require_role(
         authorization,
         {"staff", "admin"}
@@ -341,15 +356,16 @@ def staff_queue(
     return services.staff_queue(venue_id)
 
 
-# -------------------------
+# ============================================================
 # CALL NEXT CUSTOMER
-# -------------------------
+# ============================================================
 
 @app.post("/call-next/{venue_id}")
 def call_next(
     venue_id: str,
     authorization: str | None = Header(default=None)
 ):
+
     require_role(
         authorization,
         {"staff", "admin"}
@@ -358,15 +374,16 @@ def call_next(
     return services.call_next(venue_id)
 
 
-# -------------------------
+# ============================================================
 # FINISH ONE CUSTOMER
-# -------------------------
+# ============================================================
 
 @app.post("/finish/{token_id}")
 def finish(
-    token_id: str,
+    token_id: int,
     authorization: str | None = Header(default=None)
 ):
+
     require_role(
         authorization,
         {"staff", "admin"}
@@ -375,9 +392,9 @@ def finish(
     return services.finish_token(token_id)
 
 
-# -------------------------
+# ============================================================
 # CHANGE VENUE STATUS
-# -------------------------
+# ============================================================
 
 @app.post("/venues/{venue_id}/status")
 def venue_status(
@@ -385,6 +402,7 @@ def venue_status(
     body: VenueSetting,
     authorization: str | None = Header(default=None)
 ):
+
     require_role(
         authorization,
         {"staff", "admin"}
@@ -403,9 +421,9 @@ def venue_status(
     )
 
 
-# -------------------------
+# ============================================================
 # CHANGE VENUE NOTICE
-# -------------------------
+# ============================================================
 
 @app.post("/venues/{venue_id}/notice")
 def venue_notice(
@@ -413,6 +431,7 @@ def venue_notice(
     body: VenueSetting,
     authorization: str | None = Header(default=None)
 ):
+
     require_role(
         authorization,
         {"staff", "admin"}
@@ -425,9 +444,9 @@ def venue_notice(
     )
 
 
-# -------------------------
+# ============================================================
 # CHANGE DELAY
-# -------------------------
+# ============================================================
 
 @app.post("/venues/{venue_id}/delay")
 def venue_delay(
@@ -435,17 +454,24 @@ def venue_delay(
     body: VenueSetting,
     authorization: str | None = Header(default=None)
 ):
+
     require_role(
         authorization,
         {"staff", "admin"}
     )
 
-    value = int(body.value)
+    try:
+        value = int(body.value)
+    except (TypeError, ValueError):
+        raise HTTPException(
+            400,
+            "Delay must be an integer"
+        )
 
     if not 0 <= value <= 240:
         raise HTTPException(
             400,
-            "Delay must be 0–240 minutes"
+            "Delay must be 0-240 minutes"
         )
 
     return services.set_venue(
@@ -455,9 +481,9 @@ def venue_delay(
     )
 
 
-# -------------------------
+# ============================================================
 # ADMIN SIMULATION
-# -------------------------
+# ============================================================
 
 @app.post("/simulate/{venue_id}")
 def simulate(
@@ -465,6 +491,7 @@ def simulate(
     n: int = 5,
     authorization: str | None = Header(default=None)
 ):
+
     require_role(
         authorization,
         {"admin"}
@@ -473,12 +500,13 @@ def simulate(
     if not 1 <= n <= 50:
         raise HTTPException(
             400,
-            "n must be 1–50"
+            "n must be 1-50"
         )
 
     created = []
 
     for i in range(n):
+
         result = services.join(
             venue_id,
             f"Demo Customer {i + 1}",
@@ -495,14 +523,15 @@ def simulate(
     }
 
 
-# -------------------------
+# ============================================================
 # DISABLED RESET
-# -------------------------
+# ============================================================
 
 @app.post("/admin/reset")
 def reset(
     authorization: str | None = Header(default=None)
 ):
+
     require_role(
         authorization,
         {"admin"}
@@ -515,9 +544,9 @@ def reset(
     )
 
 
-# -------------------------
+# ============================================================
 # FRONTEND
-# -------------------------
+# ============================================================
 
 app.mount(
     "/",
