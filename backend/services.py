@@ -1,4 +1,3 @@
-
 import hashlib
 import secrets
 
@@ -744,3 +743,116 @@ def run_queue_checks():
             row["id"],
             cutoff
         )
+
+
+# ============================================================
+# CLINICAL INTAKE
+# ============================================================
+
+def create_clinical_intake(
+    token_id,
+    chief_complaint,
+    symptoms="",
+    symptom_duration=None,
+    medical_history=None,
+    current_medications=None,
+    allergies=None,
+    vital_signs=None
+):
+    import json
+
+    chief_complaint = chief_complaint.strip()
+    symptoms = (symptoms or "").strip()
+
+    if not chief_complaint:
+        raise HTTPException(
+            422,
+            "Chief complaint is required"
+        )
+
+    vital_signs = vital_signs or {}
+
+    try:
+        vital_signs_json = json.dumps(
+            vital_signs,
+            allow_nan=False
+        )
+    except (TypeError, ValueError):
+        raise HTTPException(
+            422,
+            "Vital signs contain invalid values"
+        )
+
+    with connect(immediate=True) as c:
+
+        token = c.execute(
+            """
+            SELECT id, status
+            FROM tokens
+            WHERE id=?
+            """,
+            (token_id,)
+        ).fetchone()
+
+        if not token:
+            raise HTTPException(
+                404,
+                "Token not found"
+            )
+
+        if token["status"] not in ("waiting", "serving"):
+            raise HTTPException(
+                409,
+                "Clinical intake is only available for active tokens"
+            )
+
+        existing = c.execute(
+            """
+            SELECT id
+            FROM clinical_intakes
+            WHERE token_id=?
+            """,
+            (token_id,)
+        ).fetchone()
+
+        if existing:
+            raise HTTPException(
+                409,
+                "Clinical intake has already been submitted"
+            )
+
+        cursor = c.execute(
+            """
+            INSERT INTO clinical_intakes (
+                token_id,
+                chief_complaint,
+                symptoms,
+                symptom_duration,
+                medical_history,
+                current_medications,
+                allergies,
+                vital_signs,
+                created_at,
+                updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                token_id,
+                chief_complaint,
+                symptoms,
+                symptom_duration,
+                medical_history,
+                current_medications,
+                allergies,
+                vital_signs_json,
+                now(),
+                now()
+            )
+        )
+
+        return {
+            "intake_id": cursor.lastrowid,
+            "token_id": token_id,
+            "status": "submitted"
+        }

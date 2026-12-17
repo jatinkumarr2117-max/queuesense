@@ -32,7 +32,6 @@ def main():
 
         # 1. Initialize database and demo venues.
         db.init()
-        db.seed()
 
         venues = s.list_venues()
         assert len(venues) == 3

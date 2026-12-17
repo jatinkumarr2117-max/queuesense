@@ -1,3 +1,4 @@
+
 import os
 import sqlite3
 from contextlib import contextmanager
@@ -49,17 +50,18 @@ def init():
         );
 
         CREATE TABLE IF NOT EXISTS tokens(
-            id TEXT PRIMARY KEY,
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
             venue_id TEXT NOT NULL,
             number INTEGER NOT NULL,
-            name TEXT NOT NULL,
-            phone TEXT NOT NULL,
+            name TEXT,
+            phone TEXT,
             priority INTEGER DEFAULT 0,
             travel_min INTEGER DEFAULT 15,
-            status TEXT NOT NULL DEFAULT 'waiting',
+            status TEXT DEFAULT 'waiting',
             joined_at TEXT NOT NULL,
             called_at TEXT,
             finished_at TEXT,
+            alerted_leave INTEGER DEFAULT 0,
             asked_still INTEGER DEFAULT 0,
             asked_at TEXT,
             access_key_hash TEXT
@@ -67,21 +69,40 @@ def init():
 
         CREATE TABLE IF NOT EXISTS messages(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            token_id TEXT NOT NULL,
-            venue_id TEXT NOT NULL,
+            token_id INTEGER NOT NULL,
+            venue_id TEXT,
             text TEXT NOT NULL,
-            kind TEXT DEFAULT 'info',
+            kind TEXT,
             created_at TEXT NOT NULL
+        );
+
+        
+        CREATE TABLE IF NOT EXISTS clinical_assessments(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            token_id INTEGER NOT NULL,
+            triage_level TEXT NOT NULL
+                CHECK (triage_level IN ('1', '2', '3', '4', '5', 'ABSTAIN')),
+            department TEXT,
+            red_flag_codes TEXT NOT NULL DEFAULT '[]',
+            confidence REAL,
+            model_version TEXT,
+            assessment_status TEXT NOT NULL DEFAULT 'pending_review',
+            override_reason TEXT,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (token_id)
+                REFERENCES tokens(id) ON DELETE RESTRICT
         );
 
         CREATE INDEX IF NOT EXISTS idx_tokens_queue
         ON tokens(venue_id, status, priority DESC, number);
 
+                CREATE INDEX IF NOT EXISTS idx_clinical_assessments_token
+        ON clinical_assessments(token_id, created_at);
+        
         CREATE INDEX IF NOT EXISTS idx_messages_token
         ON messages(token_id, id);
         """)
 
-        # Add the access-key column to older databases safely.
         columns = {
             row["name"]
             for row in c.execute(
@@ -92,6 +113,11 @@ def init():
         if "access_key_hash" not in columns:
             c.execute(
                 "ALTER TABLE tokens ADD COLUMN access_key_hash TEXT"
+            )
+
+        if "alerted_leave" not in columns:
+            c.execute(
+                "ALTER TABLE tokens ADD COLUMN alerted_leave INTEGER DEFAULT 0"
             )
 
         venues = [
