@@ -5,3 +5,7 @@ __pycache__/
 *.db
 .env
 .env.*
+
+# Frontend dependencies and build files
+**/node_modules/
+**/dist/
