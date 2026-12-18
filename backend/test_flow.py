@@ -12,7 +12,7 @@ def database(tmp_path, monkeypatch):
 
 
 def register(name, phone):
-    return services.join("clinic-raman", name, phone, False, 10)
+    return services.join("govt-hospital-hyderabad", name, phone, False, 10)
 
 
 def submit_and_review(patient, level, department="General Medicine"):
@@ -29,6 +29,12 @@ def submit_and_review(patient, level, department="General Medicine"):
         assessment["id"], level, department, [], "Test review", "", "clinician"
     )
 
+
+
+def test_only_government_hospital_is_exposed(database):
+    venues = services.venue_list()
+    assert [venue["id"] for venue in venues] == ["govt-hospital-hyderabad"]
+    assert venues[0]["name"] == "Government Hospital, Hyderabad"
 
 def test_patient_registration_and_duplicate_protection(database):
     patient = register("Test Patient", "9990001001")
@@ -48,13 +54,13 @@ def test_clinician_reviewed_priority_controls_call_next(database):
     submit_and_review(routine, 4)
     submit_and_review(urgent, 1)
 
-    queue = services.staff_queue("clinic-raman")
+    queue = services.staff_queue("govt-hospital-hyderabad")
     waiting = [item for item in queue["tokens"] if item["status"] == "waiting"]
     assert waiting[0]["id"] == urgent["token_id"]
     assert waiting[0]["triage_level"] == 1
     assert waiting[0]["clinical_status"] == "reviewed"
 
-    called = services.call_next("clinic-raman")
+    called = services.call_next("govt-hospital-hyderabad")
     assert called["called"]["id"] == urgent["token_id"]
 
 
@@ -71,7 +77,7 @@ def test_pending_intake_is_not_misrepresented_as_triaged(database):
     assert detail["assessment_status"] == "pending_review"
     assert detail["triage_level"] is None
 
-    queue = services.staff_queue("clinic-raman")
+    queue = services.staff_queue("govt-hospital-hyderabad")
     item = next(x for x in queue["tokens"] if x["id"] == patient["token_id"])
     assert item["clinical_status"] == "pending_review"
     assert item["triage_level"] is None
@@ -89,7 +95,7 @@ def test_customer_wait_position_matches_clinical_priority(database):
 
 def test_queue_lifecycle(database):
     patient = register("Lifecycle Patient", "9990001007")
-    called = services.call_next("clinic-raman")
+    called = services.call_next("govt-hospital-hyderabad")
     assert called["called"]["id"] == patient["token_id"]
     assert services.customer_status(patient["token_id"])["status"] == "serving"
 
@@ -203,7 +209,7 @@ def test_legacy_integer_id_database_remains_compatible(database):
         [], "Level one", "", "clinician"
     )
 
-    called = services.call_next("clinic-raman")
+    called = services.call_next("govt-hospital-hyderabad")
     assert called["called"]["id"] == urgent["token_id"]
 
 
@@ -223,7 +229,7 @@ def test_http_api_end_to_end(database, monkeypatch):
         joined = client.post(
             "/join",
             json={
-                "venue_id": "clinic-raman",
+                "venue_id": "govt-hospital-hyderabad",
                 "name": "API Workflow Patient",
                 "phone": "9990001010",
                 "priority": False,
@@ -303,13 +309,13 @@ def test_http_api_end_to_end(database, monkeypatch):
         }
 
         queue = client.get(
-            "/staff/queue/clinic-raman", headers=staff_headers
+            "/staff/queue/govt-hospital-hyderabad", headers=staff_headers
         )
         assert queue.status_code == 200
         assert queue.json()["tokens"][0]["triage_level"] == 2
 
         called = client.post(
-            "/call-next/clinic-raman", headers=staff_headers
+            "/call-next/govt-hospital-hyderabad", headers=staff_headers
         )
         assert called.status_code == 200
         assert called.json()["called"]["id"] == patient["token_id"]
@@ -332,13 +338,13 @@ def test_call_next_pauses_until_pending_intake_is_reviewed(database):
         {"chief_complaint": "Synthetic complaint", "vital_signs": {}},
     )
 
-    queue = services.staff_queue("clinic-raman")
+    queue = services.staff_queue("govt-hospital-hyderabad")
     assert queue["pending_review_count"] == 1
     assert queue["tokens"][0]["id"] == pending_patient["token_id"]
     assert queue["tokens"][0]["triage_level"] is None
     assert services.customer_status(routine_patient["token_id"])["people_ahead"] == 1
 
-    paused = services.call_next("clinic-raman")
+    paused = services.call_next("govt-hospital-hyderabad")
     assert paused["called"] is None
     assert paused["pending_reviews"] == 1
 
@@ -347,6 +353,6 @@ def test_call_next_pauses_until_pending_intake_is_reviewed(database):
         assessment["id"], 2, "Emergency/Casualty",
         ["RF_TEST"], "Synthetic review", "", "clinician"
     )
-    called = services.call_next("clinic-raman")
+    called = services.call_next("govt-hospital-hyderabad")
     assert called["called"]["id"] == pending_patient["token_id"]
 
