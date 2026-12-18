@@ -1,10 +1,13 @@
 import joblib
+from pathlib import Path
 import pandas as pd
 from lightgbm import LGBMRegressor
 from sklearn.metrics import mean_absolute_error
 from sklearn.model_selection import train_test_split
 
 from simulate import make_data, FEATURES
+
+BASE_DIR = Path(__file__).resolve().parent
 
 # The general data our first model was trained on
 base = make_data()
@@ -17,7 +20,7 @@ venue["actual_wait"] = (venue["actual_wait"] * 1.3).round(1)
 venue_train, venue_test = train_test_split(venue, test_size=0.2, random_state=1)
 
 # 1) The OLD model on this clinic
-old_model = joblib.load("model.joblib")
+old_model = joblib.load(BASE_DIR / "model.joblib")
 old_pred = old_model.predict(venue_test[FEATURES])
 old_mae = mean_absolute_error(venue_test["actual_wait"], old_pred)
 
@@ -33,5 +36,5 @@ print(f"Old model error on this clinic:       {old_mae:.2f} minutes")
 print(f"After retraining on clinic data:      {new_mae:.2f} minutes")
 print(f"Improvement: {(old_mae - new_mae) / old_mae * 100:.0f}%")
 
-joblib.dump(new_model, "model_venue.joblib")
+joblib.dump(new_model, BASE_DIR / "model_venue.joblib")
 print("Saved model_venue.joblib")
