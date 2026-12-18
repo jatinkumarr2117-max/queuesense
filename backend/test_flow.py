@@ -1,138 +1,97 @@
+import pytest
 
-import os
-import tempfile
-from datetime import datetime, timedelta
-
-
-def expect_queue_error(action, expected_status):
-    try:
-        action()
-    except Exception as exc:
-        import services as s
-
-        assert isinstance(exc, s.QueueError), (
-            f"Expected QueueError, got {type(exc).__name__}: {exc}"
-        )
-        assert exc.status == expected_status, (
-            f"Expected status {expected_status}, got {exc.status}"
-        )
-    else:
-        raise AssertionError("Expected an error, but no error occurred")
+import db
+import services
 
 
-def main():
-    # Use a separate temporary database for testing.
-    with tempfile.TemporaryDirectory() as temp_dir:
-        test_db = os.path.join(temp_dir, "test_queue.db")
-        os.environ["QS_DB"] = test_db
-
-        import db
-        import services as s
-        import loop
-
-        # 1. Initialize database and demo venues.
-        db.init()
-        db.seed()
-
-        venues = s.list_venues()
-        assert len(venues) == 3
-        print("PASS: Database initialization and venue seeding")
-
-        # 2. Test joining the queue.
-        regular = s.join(
-            "clinic-raman",
-            "Rahul",
-            "9990002222",
-            False,
-            15
-        )
-
-        priority = s.join(
-            "clinic-raman",
-            "Asha",
-            "9990003333",
-            True,
-            10
-        )
-
-        assert regular["status"] == "waiting"
-        assert priority["status"] == "waiting"
-        print("PASS: People can join the queue")
-
-        # 3. Test duplicate active phone prevention.
-        expect_queue_error(
-            lambda: s.join(
-                "clinic-raman",
-                "Rahul",
-                "9990002222"
-            ),
-            409
-        )
-        print("PASS: Duplicate active phone numbers are rejected")
-
-        # 4. Test priority ordering.
-        waiting = s.waiting("clinic-raman")
-        assert waiting[0]["id"] == priority["id"]
-        print("PASS: Priority customers are placed first")
-
-        # 5. Test calling the next person.
-        called = s.call_next("clinic-raman")
-        assert called["id"] == priority["id"]
-        assert s.status(priority["id"])["status"] == "serving"
-        print("PASS: Next person is called correctly")
-
-        # 6. Test cancellation ownership.
-        expect_queue_error(
-            lambda: s.cancel(regular["id"], "wrong-phone"),
-            403
-        )
-
-        # The correct phone number should be allowed to cancel.
-        result = s.cancel(regular["id"], "9990002222")
-        assert result["ok"] is True
-        assert s.status(regular["id"])["status"] == "cancelled"
-        print("PASS: Cancellation ownership is enforced")
-
-        # 7. Test no-show alert handling.
-        no_show = s.join(
-            "lab-sharma",
-            "Meena",
-            "9990004444"
-        )
-
-        old_time = (
-            datetime.now() - timedelta(minutes=3)
-        ).isoformat(timespec="seconds")
-
-        s.set_flags(
-            no_show["id"],
-            asked_still=1,
-            asked_at=old_time
-        )
-
-        loop.tick()
-
-        assert s.status(no_show["id"])["status"] == "noshow"
-
-        messages = s.get_messages(no_show["id"])
-        assert any(m["kind"] == "noshow" for m in messages)
-        print("PASS: No-show alert handling")
-
-        # 8. Test paused venue.
-        s.set_venue_status("aadhaar-ward5", "paused")
-
-        expect_queue_error(
-            lambda: s.join(
-                "aadhaar-ward5",
-                "Test Person",
-                "9990005555"
-            ),
-            409
-        )
-        print("PASS: Paused venues reject new customers")
-
-        print("\nALL TESTS PASSED")
+@pytest.fixture
+def database(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "queuesense-test.sqlite3"))
+    db.init()
+    yield
 
 
-if __name__ == "__main__":
-    main()
+def register(name, phone):
+    return services.join("clinic-raman", name, phone, False, 10)
+
+
+def submit_and_review(patient, level, department="General Medicine"):
+    services.create_clinical_intake(
+        patient["token_id"],
+        {
+            "chief_complaint": "Synthetic test complaint",
+            "symptoms": "Synthetic test symptoms",
+            "vital_signs": {},
+        },
+    )
+    assessment = services.list_clinical_assessments("pending_review")[-1]
+    return services.review_clinical_assessment(
+        assessment["id"], level, department, [], "Test review", "", "clinician"
+    )
+
+
+def test_patient_registration_and_duplicate_protection(database):
+    patient = register("Test Patient", "9990001001")
+    assert patient["token_id"]
+    assert patient["access_key"]
+    assert patient["number"] == 1
+
+    with pytest.raises(Exception) as exc:
+        register("Duplicate Patient", "9990001001")
+    assert getattr(exc.value, "status_code", None) == 409
+
+
+def test_clinician_reviewed_priority_controls_call_next(database):
+    routine = register("Routine Patient", "9990001002")
+    urgent = register("Urgent Patient", "9990001003")
+
+    submit_and_review(routine, 4)
+    submit_and_review(urgent, 1)
+
+    queue = services.staff_queue("clinic-raman")
+    waiting = [item for item in queue["tokens"] if item["status"] == "waiting"]
+    assert waiting[0]["id"] == urgent["token_id"]
+    assert waiting[0]["triage_level"] == 1
+    assert waiting[0]["clinical_status"] == "reviewed"
+
+    called = services.call_next("clinic-raman")
+    assert called["called"]["id"] == urgent["token_id"]
+
+
+def test_pending_intake_is_not_misrepresented_as_triaged(database):
+    patient = register("Pending Patient", "9990001004")
+    services.create_clinical_intake(
+        patient["token_id"],
+        {"chief_complaint": "Synthetic complaint", "vital_signs": {}},
+    )
+
+    detail = services.get_clinical_assessment(
+        services.list_clinical_assessments("pending_review")[0]["id"]
+    )
+    assert detail["assessment_status"] == "pending_review"
+    assert detail["triage_level"] is None
+
+    queue = services.staff_queue("clinic-raman")
+    item = next(x for x in queue["tokens"] if x["id"] == patient["token_id"])
+    assert item["clinical_status"] == "pending_review"
+    assert item["triage_level"] is None
+
+
+def test_customer_wait_position_matches_clinical_priority(database):
+    routine = register("Routine Patient", "9990001005")
+    urgent = register("Urgent Patient", "9990001006")
+    submit_and_review(routine, 5)
+    submit_and_review(urgent, 2)
+
+    assert services.customer_status(routine["token_id"])["people_ahead"] == 1
+    assert services.customer_status(urgent["token_id"])["people_ahead"] == 0
+
+
+def test_queue_lifecycle(database):
+    patient = register("Lifecycle Patient", "9990001007")
+    called = services.call_next("clinic-raman")
+    assert called["called"]["id"] == patient["token_id"]
+    assert services.customer_status(patient["token_id"])["status"] == "serving"
+
+    assert services.finish_token(patient["token_id"])["ok"] is True
+    assert services.customer_status(patient["token_id"])["status"] == "done"
