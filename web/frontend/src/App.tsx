@@ -382,7 +382,7 @@ function ClinicalIntakeForm({ patient }: { patient: PatientSession }) {
       const form=new FormData()
       form.append('file',slipFile)
       const res=await api.post('/clinical/intake/'+encodeURIComponent(patient.tokenId)+'/slip',form,{headers:{Authorization:'Bearer '+patient.accessKey,'Content-Type':'multipart/form-data'}})
-      setComplaint(v=>v ? v+'\n\n[Text extracted from uploaded slip — verify]\n'+res.data.extracted_text : res.data.extracted_text)
+      setComplaint(v=>(v ? v+'\n\n[Text extracted from uploaded slip — verify]\n'+res.data.extracted_text : res.data.extracted_text).slice(0,12000))
       setSlipWarning(res.data.warning||'Check the extracted text against the original slip.')
     } catch(e){setError(errorMessage(e))}
     finally{setSlipBusy(false)}
