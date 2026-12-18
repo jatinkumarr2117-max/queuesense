@@ -46,7 +46,7 @@ Run these commands from the repository root on Windows PowerShell. Keep the back
 
 ```powershell
 git status --short
-.scripts\test_all.ps1
+.\scripts\test_all.ps1
 if ($LASTEXITCODE -ne 0) { throw "Full test suite failed" }
 ```
 
