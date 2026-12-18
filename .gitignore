@@ -12,3 +12,8 @@ __pycache__/
 
 # Keep the safe template in version control
 !.env.example
+
+# Generated ML artifacts
+ml/triage_model.joblib
+ml/model_venue.joblib
+ml/results.png
