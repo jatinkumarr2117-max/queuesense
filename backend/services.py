@@ -190,6 +190,34 @@ def public_queue(venue_id):
             (venue_id,)
         ).fetchone()["n"]
 
+        pending_review_count = c.execute(
+            """
+            SELECT COUNT(*) AS n
+            FROM tokens t
+            JOIN clinical_assessments a
+              ON a.id = (
+                  SELECT latest.id
+                  FROM clinical_assessments latest
+                  WHERE latest.token_id = t.id
+                  ORDER BY latest.created_at DESC
+                  LIMIT 1
+              )
+            WHERE t.venue_id=?
+              AND t.status='waiting'
+              AND a.assessment_status='pending_review'
+            """,
+            (venue_id,)
+        ).fetchone()["n"]
+        if pending_review_count:
+            return {
+                "called": None,
+                "pending_reviews": pending_review_count,
+                "message": (
+                    f"{pending_review_count} patient(s) are awaiting clinician review. "
+                    "Complete clinical review before calling the next patient."
+                )
+            }
+
         serving = c.execute(
             """
             SELECT COUNT(*) AS n
@@ -245,6 +273,11 @@ def staff_queue(venue_id):
             ORDER BY
                 CASE t.status WHEN 'serving' THEN 0 ELSE 1 END,
                 CASE
+                    WHEN ca.assessment_status = 'pending_review' THEN 0
+                    WHEN ca.assessment_status = 'reviewed' THEN 1
+                    ELSE 2
+                END ASC,
+                CASE
                     WHEN ca.assessment_status = 'reviewed'
                     THEN CAST(ca.triage_level AS INTEGER)
                     ELSE 6
@@ -270,9 +303,14 @@ def staff_queue(venue_id):
                 except (TypeError, ValueError):
                     token["red_flag_codes"] = []
 
+        pending_review_count = sum(
+            1 for token in tokens
+            if token.get("clinical_status") == "pending_review"
+        )
         return {
             "venue": dict(venue),
-            "tokens": tokens
+            "tokens": tokens,
+            "pending_review_count": pending_review_count
         }
 
 
@@ -289,6 +327,7 @@ def customer_status(token_id):
                 v.avg_service,
                 COALESCE((
                     SELECT CASE
+                        WHEN a.assessment_status = 'pending_review' THEN 0
                         WHEN a.assessment_status = 'reviewed'
                         THEN CAST(a.triage_level AS INTEGER)
                         ELSE 6
@@ -317,6 +356,7 @@ def customer_status(token_id):
               AND (
                 COALESCE((
                     SELECT CASE
+                        WHEN a.assessment_status = 'pending_review' THEN 0
                         WHEN a.assessment_status = 'reviewed'
                         THEN CAST(a.triage_level AS INTEGER)
                         ELSE 6
@@ -379,7 +419,9 @@ def customer_status(token_id):
             "venue_name": row["venue_name"],
             "status": row["status"],
             "clinical_priority": (
-                row["clinical_rank"] if row["clinical_rank"] < 6 else None
+                row["clinical_rank"]
+                if 1 <= row["clinical_rank"] <= 5
+                else None
             ),
             "people_ahead": ahead if row["status"] == "waiting" else 0,
             "estimated_wait_min": estimated_wait,
@@ -512,6 +554,7 @@ def call_next(venue_id):
             ORDER BY
                 COALESCE((
                     SELECT CASE
+                        WHEN a.assessment_status = 'pending_review' THEN 0
                         WHEN a.assessment_status = 'reviewed'
                         THEN CAST(a.triage_level AS INTEGER)
                         ELSE 6
