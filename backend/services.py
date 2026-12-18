@@ -1081,3 +1081,52 @@ def clinical_assessment_audit(assessment_id):
             for row in rows
         ]
 
+
+
+def batch_assessment_overview(assessment_ids):
+    """Return a bounded clinician-only overview; never assigns clinical priority."""
+    if not isinstance(assessment_ids, list) or not 1 <= len(assessment_ids) <= 50:
+        raise HTTPException(400, "Provide between 1 and 50 assessment IDs")
+    if len(set(str(item) for item in assessment_ids)) != len(assessment_ids):
+        raise HTTPException(400, "Duplicate assessment IDs are not allowed")
+
+    results = []
+    for assessment_id in assessment_ids:
+        try:
+            assessment = get_clinical_assessment(assessment_id)
+        except HTTPException as exc:
+            if exc.status_code == 404:
+                results.append({
+                    "assessment_id": assessment_id,
+                    "available": False,
+                    "error": "Assessment not found",
+                })
+                continue
+            raise
+
+        intake = assessment.get("intake") or {}
+        quality = assessment.get("intake_quality") or {}
+        complaint = str(intake.get("chief_complaint") or "").strip()
+        results.append({
+            "assessment_id": assessment["id"],
+            "available": True,
+            "token_id": assessment["token_id"],
+            "token_number": assessment["token_number"],
+            "patient_name": assessment["patient_name"],
+            "assessment_status": assessment["assessment_status"],
+            "created_at": assessment["created_at"],
+            "intake_complete": bool(quality.get("complete")),
+            "missing_information": quality.get("missing_information", []),
+            "chief_complaint_excerpt": complaint[:240],
+            "requires_individual_clinician_review": True,
+        })
+
+    return {
+        "count": len(results),
+        "items": results,
+        "clinical_decisions_made": False,
+        "message": (
+            "Batch overview only. No triage level, diagnosis, department, "
+            "or treatment decision is generated or applied."
+        ),
+    }
