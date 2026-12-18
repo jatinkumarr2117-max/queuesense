@@ -204,19 +204,32 @@ def staff_queue(venue_id):
         rows = c.execute(
             """
             SELECT
-                id, number, name, phone,
-                priority, travel_min, status,
-                joined_at, called_at
-            FROM tokens
-            WHERE venue_id=?
-            AND status IN ('waiting', 'serving')
+                t.id, t.number, t.name, t.phone,
+                t.priority, t.travel_min, t.status,
+                t.joined_at, t.called_at,
+                ca.triage_level,
+                ca.department,
+                ca.assessment_status AS clinical_status
+            FROM tokens t
+            LEFT JOIN clinical_assessments ca
+                ON ca.id = (
+                    SELECT a.id
+                    FROM clinical_assessments a
+                    WHERE a.token_id = t.id
+                    ORDER BY a.created_at DESC
+                    LIMIT 1
+                )
+            WHERE t.venue_id=?
+              AND t.status IN ('waiting', 'serving')
             ORDER BY
-                CASE status
-                    WHEN 'serving' THEN 0
-                    ELSE 1
-                END,
-                priority DESC,
-                number
+                CASE t.status WHEN 'serving' THEN 0 ELSE 1 END,
+                CASE
+                    WHEN ca.assessment_status = 'reviewed'
+                    THEN ca.triage_level
+                    ELSE 6
+                END ASC,
+                t.priority DESC,
+                t.number ASC
             """,
             (venue_id,)
         ).fetchall()
@@ -237,7 +250,15 @@ def customer_status(token_id):
                 v.notice,
                 v.delay_min,
                 v.counters,
-                v.avg_service
+                v.avg_service,
+                COALESCE((
+                    SELECT a.triage_level
+                    FROM clinical_assessments a
+                    WHERE a.token_id = t.id
+                      AND a.assessment_status = 'reviewed'
+                    ORDER BY a.updated_at DESC
+                    LIMIT 1
+                ), 6) AS clinical_rank
             FROM tokens t
             JOIN venues v ON v.id=t.venue_id
             WHERE t.id=?
@@ -251,19 +272,38 @@ def customer_status(token_id):
         ahead = c.execute(
             """
             SELECT COUNT(*) AS n
-            FROM tokens
-            WHERE venue_id=?
-            AND status='waiting'
-            AND (
-                priority > ?
+            FROM tokens t
+            WHERE t.venue_id=?
+              AND t.status='waiting'
+              AND (
+                COALESCE((
+                    SELECT a.triage_level
+                    FROM clinical_assessments a
+                    WHERE a.token_id = t.id
+                      AND a.assessment_status = 'reviewed'
+                    ORDER BY a.updated_at DESC
+                    LIMIT 1
+                ), 6) < ?
                 OR (
-                    priority = ?
-                    AND number < ?
+                    COALESCE((
+                        SELECT a.triage_level
+                        FROM clinical_assessments a
+                        WHERE a.token_id = t.id
+                          AND a.assessment_status = 'reviewed'
+                        ORDER BY a.updated_at DESC
+                        LIMIT 1
+                    ), 6) = ?
+                    AND (
+                        t.priority > ?
+                        OR (t.priority = ? AND t.number < ?)
+                    )
                 )
-            )
+              )
             """,
             (
                 row["venue_id"],
+                row["clinical_rank"],
+                row["clinical_rank"],
                 row["priority"],
                 row["priority"],
                 row["number"]
@@ -296,6 +336,9 @@ def customer_status(token_id):
             "name": row["name"],
             "venue_name": row["venue_name"],
             "status": row["status"],
+            "clinical_priority": (
+                row["clinical_rank"] if row["clinical_rank"] < 6 else None
+            ),
             "people_ahead": ahead if row["status"] == "waiting" else 0,
             "estimated_wait_min": estimated_wait,
             "now_serving": serving,
@@ -421,10 +464,20 @@ def call_next(venue_id):
 
         row = c.execute(
             """
-            SELECT *
-            FROM tokens
-            WHERE venue_id=? AND status='waiting'
-            ORDER BY priority DESC, number ASC
+            SELECT t.*
+            FROM tokens t
+            WHERE t.venue_id=? AND t.status='waiting'
+            ORDER BY
+                COALESCE((
+                    SELECT a.triage_level
+                    FROM clinical_assessments a
+                    WHERE a.token_id = t.id
+                      AND a.assessment_status = 'reviewed'
+                    ORDER BY a.updated_at DESC
+                    LIMIT 1
+                ), 6) ASC,
+                t.priority DESC,
+                t.number ASC
             LIMIT 1
             """,
             (venue_id,)
