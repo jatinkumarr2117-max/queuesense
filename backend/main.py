@@ -64,6 +64,12 @@ def rate_limit(request, bucket, limit=10, window=60):
             for item in stale:
                 attempts.pop(item, None)
 
+        # Hard cap memory use even if many distinct client IPs appear at once.
+        if len(attempts) > 4096:
+            excess = len(attempts) - 4096
+            for item in list(attempts)[:excess]:
+                attempts.pop(item, None)
+
 
 @asynccontextmanager
 async def lifespan(app):
