@@ -372,6 +372,21 @@ function ClinicalIntakeForm({ patient }: { patient: PatientSession }) {
   const [busy,setBusy]=useState(false)
   const [notice,setNotice]=useState('')
   const [error,setError]=useState('')
+  const [slipFile,setSlipFile]=useState<File|null>(null)
+  const [slipBusy,setSlipBusy]=useState(false)
+  const [slipWarning,setSlipWarning]=useState('')
+  const extractSlip=async()=>{
+    if(!slipFile)return
+    setSlipBusy(true);setError('');setSlipWarning('')
+    try {
+      const form=new FormData()
+      form.append('file',slipFile)
+      const res=await api.post('/clinical/intake/'+encodeURIComponent(patient.tokenId)+'/slip',form,{headers:{Authorization:'Bearer '+patient.accessKey,'Content-Type':'multipart/form-data'}})
+      setComplaint(v=>v ? v+'\n\n[Text extracted from uploaded slip — verify]\n'+res.data.extracted_text : res.data.extracted_text)
+      setSlipWarning(res.data.warning||'Check the extracted text against the original slip.')
+    } catch(e){setError(errorMessage(e))}
+    finally{setSlipBusy(false)}
+  }
   const submit=async(e:FormEvent)=>{
     e.preventDefault();setBusy(true);setError('');setNotice('')
     try {
@@ -385,8 +400,9 @@ function ClinicalIntakeForm({ patient }: { patient: PatientSession }) {
     finally{setBusy(false)}
   }
   return <section className="panel form-panel clinical-intake"><PanelHeading icon={<HeartPulse size={19}/>} title={'Clinical intake · Token #'+patient.number} subtitle="Record information for clinician review. This form does not generate a diagnosis or automated priority."/>
+    <div className="settings-block"><strong>Upload a general slip (optional)</strong><p>Upload a PDF, PNG or JPEG. Extracted text is added as an editable draft; the file is processed in memory and not stored.</p><div className="clinical-fields"><label>Medical slip<input type="file" accept=".pdf,image/png,image/jpeg" onChange={e=>setSlipFile(e.target.files?.[0]||null)}/></label><button type="button" className="secondary-button" disabled={!slipFile||slipBusy} onClick={()=>void extractSlip()}>{slipBusy?'Extracting…':'Extract text from slip'}</button></div>{slipWarning&&<p className="muted-note">{slipWarning}</p>}</div>
     <form className="data-form" onSubmit={submit}>
-      <label>Chief complaint<textarea required maxLength={2000} value={complaint} onChange={e=>setComplaint(e.target.value)} placeholder="Describe the main reason for visit"/></label>
+      <label>Chief complaint<textarea required maxLength={12000} value={complaint} onChange={e=>setComplaint(e.target.value)} placeholder="Describe the main reason for visit"/></label>
       <label>Symptoms<textarea value={symptoms} maxLength={4000} onChange={e=>setSymptoms(e.target.value)} placeholder="Symptoms reported by patient"/></label>
       <label>Duration<input value={duration} maxLength={100} onChange={e=>setDuration(e.target.value)} placeholder="e.g. 2 days"/></label>
       <label>Known medical history<textarea value={history} maxLength={3000} onChange={e=>setHistory(e.target.value)}/></label>
