@@ -44,6 +44,8 @@ def extract_document_text(content, filename="upload"):
 
         extracted = []
         for page in document:
+            if page.rect.width * page.rect.height > 2_000_000:
+                raise ValueError("A PDF page is too large to process safely.")
             text = page.get_text("text").strip()
             if not text:
                 pixmap = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
@@ -54,7 +56,12 @@ def extract_document_text(content, filename="upload"):
         result = "\n\n".join(extracted)
     elif content.startswith(b"\x89PNG\r\n\x1a\n") or content.startswith(b"\xff\xd8\xff"):
         try:
-            image = Image.open(BytesIO(content)).convert("RGB")
+            image = Image.open(BytesIO(content))
+            if image.width * image.height > 25_000_000:
+                raise ValueError("The image dimensions exceed the safe processing limit.")
+            image = image.convert("RGB")
+        except ValueError:
+            raise
         except Exception as exc:
             raise ValueError("The image file could not be opened.") from exc
         result = _ocr_image(image).strip()
