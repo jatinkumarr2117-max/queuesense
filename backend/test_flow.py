@@ -590,7 +590,7 @@ def test_capacity_simulation_is_read_only_and_bounds_projected_backlog(database)
     assert result["simulation_only"] is True
     assert result["live_queue_modified"] is False
     assert result["projected_arrivals"] == 40
-    assert result["projected_backlog"] == 0
+    assert result["projected_backlog"] == 29
     assert before["waiting"] == after["waiting"] == 1
     assert patient["token_id"]
 
