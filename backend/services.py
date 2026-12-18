@@ -1147,8 +1147,13 @@ def batch_assessment_overview(assessment_ids):
     ))
     pending.sort(key=lambda item: (item["created_at"], item["token_number"]))
 
+    # Keep a flat compatibility list for clients/tests while exposing the
+    # clinically safer separated groups above. This list is informational only.
+    items = reviewed + pending + unavailable
+
     return {
-        "count": len(reviewed) + len(pending) + len(unavailable),
+        "count": len(items),
+        "items": items,
         "reviewed_priority_order": reviewed,
         "awaiting_clinician_review": pending,
         "unavailable": unavailable,
