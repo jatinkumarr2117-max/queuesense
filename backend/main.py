@@ -152,6 +152,7 @@ class ClinicalReview(BaseModel):
     red_flag_codes: list[str] = Field(default_factory=list, max_length=30)
     reviewer_note: str = Field(default="", max_length=2000)
     override_reason: str = Field(default="", max_length=1000)
+    model_suggestion: dict | None = None
 
 
 
@@ -642,7 +643,8 @@ def clinician_assessment_review(
         body.red_flag_codes,
         body.reviewer_note,
         body.override_reason,
-        session["role"]
+        session["role"],
+        body.model_suggestion
     )
 
 
