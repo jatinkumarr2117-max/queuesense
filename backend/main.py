@@ -132,6 +132,30 @@ class VenueSetting(BaseModel):
     value: str | int
 
 
+class ClinicalIntake(BaseModel):
+    chief_complaint: str = Field(min_length=1, max_length=2000)
+    symptoms: str = Field(default="", max_length=4000)
+    symptom_duration: str = Field(default="", max_length=100)
+    medical_history: str = Field(default="", max_length=3000)
+    medications: str = Field(default="", max_length=2000)
+    allergies: str = Field(default="", max_length=1000)
+    age_years: int | None = Field(default=None, ge=0, le=120)
+    sex: str = Field(default="unknown", max_length=30)
+    pregnant: str = Field(default="unknown", max_length=20)
+    arrival_mode: str = Field(default="walk-in", max_length=40)
+    vital_signs: dict = Field(default_factory=dict)
+
+
+class ClinicalReview(BaseModel):
+    triage_level: int = Field(ge=1, le=5)
+    department: str = Field(min_length=2, max_length=100)
+    red_flag_codes: list[str] = Field(default_factory=list, max_length=30)
+    reviewer_note: str = Field(default="", max_length=2000)
+    override_reason: str = Field(default="", max_length=1000)
+
+
+
+
 # -------------------------
 # HEALTH CHECK
 # -------------------------
@@ -513,6 +537,105 @@ def reset(
         "Destructive reset is disabled in this build. "
         "Use normal token completion and 24-hour cleanup."
     )
+
+
+
+class ClinicalIntake(BaseModel):
+    chief_complaint: str = Field(min_length=1, max_length=2000)
+    symptoms: str = Field(default="", max_length=4000)
+    symptom_duration: str = Field(default="", max_length=100)
+    medical_history: str = Field(default="", max_length=3000)
+    medications: str = Field(default="", max_length=2000)
+    allergies: str = Field(default="", max_length=1000)
+    age_years: int | None = Field(default=None, ge=0, le=120)
+    sex: str = Field(default="unknown", max_length=30)
+    pregnant: str = Field(default="unknown", max_length=20)
+    arrival_mode: str = Field(default="walk-in", max_length=40)
+    vital_signs: dict = Field(default_factory=dict)
+
+
+class ClinicalReview(BaseModel):
+    triage_level: int = Field(ge=1, le=5)
+    department: str = Field(min_length=2, max_length=100)
+    red_flag_codes: list[str] = Field(default_factory=list, max_length=30)
+    reviewer_note: str = Field(default="", max_length=2000)
+    override_reason: str = Field(default="", max_length=1000)
+
+
+@app.post("/auth/clinician/login")
+def clinician_login(body: Login, request: Request):
+    rate_limit(request, "clinician-login", 5)
+    expected = os.getenv("QS_CLINICIAN_PASSWORD", "")
+    if not expected or body.password != expected:
+        raise HTTPException(401, "Clinician password is incorrect or not configured")
+    return {
+        "access_token": make_session("clinician"),
+        "token_type": "bearer",
+        "expires_in": 28800
+    }
+
+
+@app.post("/clinical/intake/{token_id}")
+def clinical_intake(
+    token_id: str,
+    body: ClinicalIntake,
+    authorization: str | None = Header(default=None)
+):
+    require_customer(token_id, authorization)
+    return services.create_clinical_intake(token_id, body.model_dump())
+
+
+@app.get("/clinician/me")
+def clinician_me(authorization: str | None = Header(default=None)):
+    session = require_role(authorization, {"clinician", "admin"})
+    return {"role": session["role"]}
+
+
+@app.get("/clinician/assessments")
+def clinician_assessments(
+    status: str = "pending_review",
+    authorization: str | None = Header(default=None)
+):
+    require_role(authorization, {"clinician", "admin"})
+    if status not in {"pending_review", "reviewed", "all"}:
+        raise HTTPException(400, "Invalid status filter")
+    return services.list_clinical_assessments(status)
+
+
+@app.get("/clinician/assessments/{assessment_id}")
+def clinician_assessment_detail(
+    assessment_id: str,
+    authorization: str | None = Header(default=None)
+):
+    require_role(authorization, {"clinician", "admin"})
+    return services.get_clinical_assessment(assessment_id)
+
+
+@app.post("/clinician/assessments/{assessment_id}/review")
+def clinician_assessment_review(
+    assessment_id: str,
+    body: ClinicalReview,
+    authorization: str | None = Header(default=None)
+):
+    session = require_role(authorization, {"clinician", "admin"})
+    return services.review_clinical_assessment(
+        assessment_id,
+        body.triage_level,
+        body.department,
+        body.red_flag_codes,
+        body.reviewer_note,
+        body.override_reason,
+        session["role"]
+    )
+
+
+@app.get("/clinician/assessments/{assessment_id}/audit")
+def clinician_assessment_audit(
+    assessment_id: str,
+    authorization: str | None = Header(default=None)
+):
+    require_role(authorization, {"clinician", "admin"})
+    return services.clinical_assessment_audit(assessment_id)
 
 
 # -------------------------
