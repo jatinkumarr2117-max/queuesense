@@ -14,12 +14,12 @@ This is a source-code and CI inventory, not a clinical, privacy or security cert
 | Authentication | HMAC-signed role sessions for staff/admin/clinician using environment-configured shared passwords; patient access keys are stored as hashes | Demo-only. Add individual accounts, securely hashed passwords, session revocation, stronger rate limiting and identity governance. |
 | Patient registration | Government Hospital, Hyderabad demo venue, token generation, duplicate protection and hashed access key | Add consent and further data-minimisation review before any real patient information is considered. |
 | Patient tracking | Token-specific access, queue position, messages, confirm/cancel actions and periodic refresh | Add more complete patient notifications and tested multi-device workflows. |
-| Queue operations | Staff queue, priority ordering, counter limits, Call Next, finish, cancellation/no-show handling and a pending-clinical-review gate | Add idempotency and more concurrency testing. |
+| Queue operations | Staff queue, clinician-confirmed priority ordering, department-filtered Call Next, counter limits, finish, cancellation/no-show handling, pending-review gate and clinician reassessment that updates active queue order | Add idempotency and more concurrency testing. |
 | Department queues | Staff can filter the queue by clinician-assigned department and call the next patient in that department | Explicit department transfer/reassignment workflow is not implemented. |
 | Clinical intake | Structured complaint, symptoms, duration, history, medication, allergies, demographics and validated vital-sign fields; missing-field reporting | A complete bulk patient registration/intake job is not implemented. |
 | Voice intake | Supported browsers can transcribe reported symptoms into an editable field; staff must verify the transcript | Browser support and microphone permission vary; no server-side speech service or language-selection workflow. |
 | OCR | In-memory PDF/PNG/JPEG slip extraction, editable text, structured candidates and explicit verification warning | Add image preprocessing and richer field-level confidence/verification. Tesseract is required for scanned images/PDFs. |
-| Clinical review | Clinician/admin worklist, detail view, synthetic suggestion, clinician-assigned priority/department/red flags, override reason and audit trail | Expand clinical governance and workflow validation with qualified hospital staff. |
+| Clinical review | Clinician/admin worklist, detail view, synthetic suggestion, clinician-assigned priority/department/red flags, reason-required reassessment for active patients and audit trail | Expand clinical governance and workflow validation with qualified hospital staff. |
 | Clinical AI | Synthetic H1 triage pipeline with red-flag model, safety-rule overrides, reason codes, confidence semantics and abstention; CI trains and tests the model | Synthetic only; not clinically validated. Never use as an autonomous triage or diagnosis system. |
 | Batch assessment | Clinician batch priority overview for up to 50 assessment IDs; separates clinician-reviewed items from pending items and does not make clinical decisions | This is not bulk patient registration or automated batch triage. Pending items still require individual clinician review. |
 | Observation watch | Time-stamped vital observations; staff can raise a reasoned manual concern; clinician/admin acknowledgement is recorded | Manual staff observation only. No automated deterioration detection, trend scoring, protocol timer or autonomous escalation. |
@@ -38,7 +38,7 @@ This is a source-code and CI inventory, not a clinical, privacy or security cert
 - Clinical assessment worklist, suggestions, review and audit require clinician/admin authorization.
 - A clinical intake starts as pending_review and is not assigned a clinical priority automatically.
 - Call Next is blocked while pending clinical reviews exist.
-- Clinician review is the action that commits the final priority and department.
+- Initial clinician review commits the priority and department; a clinician can later reassess an active waiting/serving patient with a mandatory reason, an audit event and an updated queue order.
 - Department filters affect which waiting patient is called; the department is sourced from clinician review.
 - OCR and voice transcription produce editable drafts; staff must verify information against the original source.
 - Observation Watch stores staff-entered measurements and concerns. It does not interpret measurements or predict deterioration.

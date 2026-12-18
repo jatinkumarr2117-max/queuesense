@@ -63,8 +63,9 @@ Open the Vite URL shown in the terminal, normally http://127.0.0.1:5173.
 6. **Batch priority board** — demonstrate how clinician-confirmed assessments are ordered separately from pending reviews. Explain that the board does not make clinical decisions.
 7. **Department queue** — sign in as staff/admin, choose a department and call the next patient from that department.
 8. **Observation Watch** — record a synthetic observation, raise a reasoned manual staff concern, then acknowledge it with a clinician/admin session.
-9. **Capacity Intelligence** — show current aggregate workload, department estimates and the isolated what-if scenario. Emphasize that estimates are experimental planning aids, not guaranteed ETAs.
-10. **Close with safety** — explain human oversight, synthetic data, current limitations and the work required before real hospital use.
+9. **Dynamic reassessment** — reopen a reviewed active patient, change the priority or department with a documented reason, and show the audit event and updated queue ordering.
+10. **Capacity Intelligence** — show current aggregate workload, department estimates and the isolated what-if scenario. Emphasize that estimates are experimental planning aids, not guaranteed ETAs.
+11. **Close with safety** — explain human oversight, synthetic data, current limitations and the work required before real hospital use.
 
 ## Demo credentials
 

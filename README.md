@@ -10,7 +10,7 @@ QueueSense is a prototype for managing outpatient queues and recording structure
 2. **Patient registration** — create a token and a one-time access key. The backend stores only a hash of the access key.
 3. **Patient tracking** — the patient can view queue position, estimated wait, messages, confirm presence, or cancel their token.
 4. **Clinical intake** — structured complaint, symptoms, history, medication, allergies, age, and optional observations are stored against the token. Supported browsers can transcribe spoken symptoms into an editable field; staff must verify the transcript.
-5. **Clinician review** — an authenticated clinician reviews the intake and records the priority level, department, red flags, and notes.
+5. **Clinician review and reassessment** — an authenticated clinician reviews the intake and records the priority level, department, red flags, and notes. A later reassessment of an active patient can update the clinician-confirmed priority/department with a mandatory reason and audit event.
 6. **Queue prioritisation** — clinician-reviewed levels 1–5 influence the waiting order (level 1 first), followed by the existing priority flag and token number. Pending/unreviewed intakes are surfaced at the top of the staff queue, are not assigned a clinical level, and temporarily pause Call Next until a clinician reviews them.
 7. **Observation watch** — staff can append time-stamped observations and raise a reasoned manual concern for clinician acknowledgement. QueueSense does not autonomously interpret measurements or predict deterioration.
 8. **Service completion** — staff call the next patient and mark service complete. Assessment changes are recorded in an audit trail.
