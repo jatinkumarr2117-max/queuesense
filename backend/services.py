@@ -510,7 +510,7 @@ def confirm(token_id):
     return {"ok": True}
 
 
-def call_next(venue_id):
+def call_next(venue_id, department=None):
     with connect(immediate=True) as c:
         venue = c.execute(
             "SELECT * FROM venues WHERE id=?",
@@ -568,6 +568,16 @@ def call_next(venue_id):
             SELECT t.*
             FROM tokens t
             WHERE t.venue_id=? AND t.status='waiting'
+              AND (
+                  ? IS NULL
+                  OR COALESCE((
+                      SELECT a.department
+                      FROM clinical_assessments a
+                      WHERE a.token_id=t.id
+                      ORDER BY a.created_at DESC
+                      LIMIT 1
+                  ), 'Unassigned')=?
+              )
             ORDER BY
                 COALESCE((
                     SELECT CASE
@@ -585,7 +595,7 @@ def call_next(venue_id):
                 t.number ASC
             LIMIT 1
             """,
-            (venue_id,)
+            (venue_id, department, department)
         ).fetchone()
 
         if not row:

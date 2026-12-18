@@ -435,14 +435,17 @@ def staff_queue(
 @app.post("/call-next/{venue_id}")
 def call_next(
     venue_id: str,
+    department: str | None = None,
     authorization: str | None = Header(default=None)
 ):
     require_role(
         authorization,
         {"staff", "admin"}
     )
+    if department is not None and (not department.strip() or len(department) > 100):
+        raise HTTPException(400, "Department filter must be between 1 and 100 characters")
 
-    return services.call_next(venue_id)
+    return services.call_next(venue_id, department)
 
 
 # -------------------------

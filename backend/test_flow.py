@@ -79,6 +79,19 @@ def test_clinician_reviewed_priority_controls_call_next(database):
     assert called["called"]["id"] == urgent["token_id"]
 
 
+def test_department_queue_calls_only_the_selected_department(database):
+    medicine = register("Medicine Queue Patient", "9990001391")
+    orthopaedics = register("Orthopaedics Queue Patient", "9990001392")
+    submit_and_review(medicine, 4, "General Medicine")
+    submit_and_review(orthopaedics, 3, "Orthopaedics")
+
+    called = services.call_next("govt-hospital-hyderabad", "Orthopaedics")
+    assert called["called"]["id"] == orthopaedics["token_id"]
+
+    called = services.call_next("govt-hospital-hyderabad", "General Medicine")
+    assert called["called"]["id"] == medicine["token_id"]
+
+
 def test_pending_intake_is_not_misrepresented_as_triaged(database):
     patient = register("Pending Patient", "9990001004")
     services.create_clinical_intake(
