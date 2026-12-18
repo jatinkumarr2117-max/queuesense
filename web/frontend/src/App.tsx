@@ -32,7 +32,7 @@ const descriptions: Record<Page, string> = {
   'Model Evaluation': 'What is currently available for model evaluation in this build.',
 }
 const readPatients = (): PatientSession[] => {
-  try { return JSON.parse(localStorage.getItem('qs_patient_sessions') || '[]') as PatientSession[] } catch { return [] }
+  try { return JSON.parse(sessionStorage.getItem('qs_patient_sessions') || '[]') as PatientSession[] } catch { return [] }
 }
 
 function App() {
@@ -42,8 +42,8 @@ function App() {
   const [venueId, setVenueId] = useState('')
   const [summary, setSummary] = useState<QueueSummary | null>(null)
   const [staffQueue, setStaffQueue] = useState<StaffQueue | null>(null)
-  const [staffToken, setStaffToken] = useState(localStorage.getItem('qs_staff_token') || '')
-  const [staffRole, setStaffRole] = useState<'staff' | 'admin'>(localStorage.getItem('qs_staff_role') === 'admin' ? 'admin' : 'staff')
+  const [staffToken, setStaffToken] = useState(sessionStorage.getItem('qs_staff_token') || '')
+  const [staffRole, setStaffRole] = useState<'staff' | 'admin'>(sessionStorage.getItem('qs_staff_role') === 'admin' ? 'admin' : 'staff')
   const [loginPassword, setLoginPassword] = useState('')
   const [loginBusy, setLoginBusy] = useState(false)
   const [patients, setPatients] = useState<PatientSession[]>(readPatients)
@@ -157,8 +157,8 @@ function App() {
       const endpoint = staffRole === 'admin' ? '/auth/admin/login' : '/auth/staff/login'
       const response = await api.post<{ access_token: string }>(endpoint, { password: loginPassword })
       setStaffToken(response.data.access_token)
-      localStorage.setItem('qs_staff_token', response.data.access_token)
-      localStorage.setItem('qs_staff_role', staffRole)
+      sessionStorage.setItem('qs_staff_token', response.data.access_token)
+      sessionStorage.setItem('qs_staff_role', staffRole)
       setLoginPassword('')
       setSuccess('Signed in successfully.')
       if (venueId) {
@@ -172,8 +172,8 @@ function App() {
   const logout = () => {
     setStaffToken('')
     setStaffQueue(null)
-    localStorage.removeItem('qs_staff_token')
-    localStorage.removeItem('qs_staff_role')
+    sessionStorage.removeItem('qs_staff_token')
+    sessionStorage.removeItem('qs_staff_role')
     setSuccess('Signed out.')
   }
 
@@ -190,7 +190,7 @@ function App() {
         name: formName.trim(), venueId, venueName: selectedVenue?.name || 'Hospital',
       }
       const next = [session, ...patients.filter(p => p.tokenId !== session.tokenId)]
-      setPatients(next); localStorage.setItem('qs_patient_sessions', JSON.stringify(next))
+      setPatients(next); sessionStorage.setItem('qs_patient_sessions', JSON.stringify(next))
       setActivePatient(session); setFormName(''); setFormPhone('')
       setSuccess('Token created. Save your token number and access key securely.')
       navigate('Patient Tracking')
@@ -310,7 +310,7 @@ function Dashboard({ summary, queue, loggedIn, onNavigate }: { summary: QueueSum
   </div>
 }
 
-function QueuePage({ loggedIn, role, setRole, password, setPassword, login, loginBusy, queue, summary, waiting, serving, busy, callNext, finishToken }: { loggedIn: boolean; role: 'staff' | 'admin'; password: string; setPassword: (s: string) => void; login: (e: FormEvent) => void; loginBusy: boolean; role: 'staff' | 'admin'; setRole: (r: 'staff' | 'admin') => void; queue: StaffQueue | null; summary: QueueSummary | null; waiting: QueueToken[]; serving: QueueToken[]; busy: boolean; callNext: () => void; finishToken: (id: string | number) => void }) {
+function QueuePage({ loggedIn, role, setRole, password, setPassword, login, loginBusy, queue, summary, waiting, serving, busy, callNext, finishToken }: { loggedIn: boolean; password: string; setPassword: (s: string) => void; login: (e: FormEvent) => void; loginBusy: boolean; role: 'staff' | 'admin'; setRole: (r: 'staff' | 'admin') => void; queue: StaffQueue | null; summary: QueueSummary | null; waiting: QueueToken[]; serving: QueueToken[]; busy: boolean; callNext: () => void; finishToken: (id: string | number) => void }) {
   if (!loggedIn) return <section className="panel form-panel auth-panel"><PanelHeading icon={<LogIn size={19} />} title="Staff authentication" subtitle="Sign in to view patient identities and operate the queue." /><form className="data-form" onSubmit={login}><label>Access role<select value={role} onChange={e => setRole(e.target.value as 'staff' | 'admin')}><option value="staff">Staff</option><option value="admin">Administrator</option></select></label><label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} required autoComplete="current-password" placeholder="Enter workspace password" /></label><button className="primary-button" disabled={loginBusy}>{loginBusy ? 'Signing in…' : 'Sign in to queue'}<ArrowRight size={17} /></button><p className="muted-note">Credentials are verified by the backend. No default password is provided by this interface.</p></form></section>
   return <div className="queue-workspace"><section className="panel queue-toolbar"><div><div className="panel-title"><Users size={19} /><h3>Queue operations</h3></div><p>{summary?.name || 'Selected venue'} · {waiting.length} waiting · {serving.length} serving</p></div><button className="primary-button" onClick={callNext} disabled={busy || !waiting.length}><Play size={16} />Call next patient</button></section><section className="panel"><PanelHeading icon={<Clock3 size={19} />} title="Currently serving" subtitle="Finish service when the patient has been attended." />{serving.length ? <div className="token-cards">{serving.map(t => <div className="serving-card" key={t.id}><div><span className="token-label">TOKEN</span><strong>#{t.number}</strong><p>{t.name}</p></div><button className="secondary-button" onClick={() => finishToken(t.id)} disabled={busy}><Check size={16} />Finish</button></div>)}</div> : <p className="empty-inline">No patients are currently being served.</p>}</section><section className="panel"><PanelHeading icon={<ClipboardList size={19} />} title="Waiting list" subtitle="Ordered by backend priority and token number." />{queue?.tokens.length ? <QueueTable tokens={queue.tokens} /> : <p className="empty-inline">No active patient records were returned.</p>}</section></div>
 }
