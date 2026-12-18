@@ -465,3 +465,37 @@ def test_clinical_intake_accepts_broadly_plausible_measurements(database):
     )
     assert result["intake_quality"]["complete"] is True
     assert result["intake_quality"]["missing_information"] == []
+
+
+def test_clinician_must_explain_override_of_concrete_model_suggestion(database):
+    from fastapi import HTTPException
+
+    patient = register("Override Reason Patient", "9990001016")
+    intake = services.create_clinical_intake(
+        patient["token_id"],
+        {"chief_complaint": "Synthetic complaint", "age_years": 30, "vital_signs": {}},
+    )
+    suggestion = {
+        "available": True,
+        "triage_level": 3,
+        "department": "General Medicine",
+        "abstained": False,
+        "prediction_source": "synthetic_ml_model",
+    }
+    with pytest.raises(HTTPException) as exc:
+        services.review_clinical_assessment(
+            intake["assessment_id"], 4, "General Medicine", [],
+            "Clinician review", "", "clinician", suggestion
+        )
+    assert exc.value.status_code == 400
+    assert "override reason" in exc.value.detail.lower()
+
+    result = services.review_clinical_assessment(
+        intake["assessment_id"], 4, "General Medicine", [],
+        "Clinician review", "Clinical reassessment supports level 4",
+        "clinician", suggestion
+    )
+    assert result["assessment_status"] == "reviewed"
+    audit = services.clinical_assessment_audit(intake["assessment_id"])
+    assert audit[-1]["details"]["model_suggestion"] == suggestion
+    assert audit[-1]["details"]["override_reason"] == "Clinical reassessment supports level 4"
