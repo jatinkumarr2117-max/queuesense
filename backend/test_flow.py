@@ -238,7 +238,10 @@ def test_http_api_end_to_end(database, monkeypatch):
     import main
 
     with TestClient(main.app) as client:
-        assert client.get("/health").status_code == 200
+        health = client.get("/health")
+        assert health.status_code == 200
+        assert health.json()["database"] == "connected"
+        assert health.headers["x-content-type-options"] == "nosniff"
 
         joined = client.post(
             "/join",
@@ -370,3 +373,29 @@ def test_call_next_pauses_until_pending_intake_is_reviewed(database):
     called = services.call_next("govt-hospital-hyderabad")
     assert called["called"]["id"] == pending_patient["token_id"]
 
+
+
+def test_login_rate_limiter_rejects_excess_attempts(database):
+    import main
+    from starlette.requests import Request
+
+    request = Request({
+        "type": "http",
+        "http_version": "1.1",
+        "method": "GET",
+        "scheme": "http",
+        "path": "/",
+        "raw_path": b"/",
+        "query_string": b"",
+        "headers": [],
+        "client": ("127.0.0.1", 1234),
+        "server": ("testserver", 80),
+    })
+    key = ("test-rate-limit", "127.0.0.1")
+    main.attempts.pop(key, None)
+
+    main.rate_limit(request, "test-rate-limit", limit=2, window=60)
+    main.rate_limit(request, "test-rate-limit", limit=2, window=60)
+    with pytest.raises(Exception) as exc:
+        main.rate_limit(request, "test-rate-limit", limit=2, window=60)
+    assert getattr(exc.value, "status_code", None) == 429
