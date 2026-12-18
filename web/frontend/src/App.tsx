@@ -422,6 +422,28 @@ function ClinicalIntakeForm({ patient }: { patient: PatientSession }) {
   const [slipBusy,setSlipBusy]=useState(false)
   const [slipWarning,setSlipWarning]=useState('')
   const [structuredDraft,setStructuredDraft]=useState<Record<string,any>|null>(null)
+  const [voiceStatus,setVoiceStatus]=useState('')
+  const startVoiceCapture=()=>{
+    const browserWindow=window as any
+    const SpeechRecognition=browserWindow.SpeechRecognition||browserWindow.webkitSpeechRecognition
+    if(!SpeechRecognition){setVoiceStatus('Voice input is not supported in this browser. You can type the symptoms instead.');return}
+    try{
+      const recognition=new SpeechRecognition()
+      recognition.lang='en-IN'
+      recognition.continuous=false
+      recognition.interimResults=false
+      recognition.maxAlternatives=1
+      setVoiceStatus('Listening… speak clearly, then review the transcript.')
+      recognition.onresult=(event:any)=>{
+        const transcript=String(event.results?.[0]?.[0]?.transcript||'').trim()
+        if(transcript)setSymptoms(value=>(value ? value+'\\n' : '')+transcript)
+        setVoiceStatus(transcript?'Transcript added to symptoms. Verify it before submitting.':'No speech was detected. You can try again or type the symptoms.')
+      }
+      recognition.onerror=(event:any)=>setVoiceStatus('Voice capture failed ('+String(event.error||'unknown error')+'). You can type the symptoms instead.')
+      recognition.onend=()=>setVoiceStatus(value=>value==='Listening… speak clearly, then review the transcript.'?'Voice capture stopped. Review the transcript or try again.':value)
+      recognition.start()
+    }catch{setVoiceStatus('Could not start voice capture. Check microphone permission or type the symptoms instead.')}
+  }
   const applyStructuredDraft=()=>{
     if(!structuredDraft?.fields)return
     const fields=structuredDraft.fields
@@ -472,6 +494,7 @@ function ClinicalIntakeForm({ patient }: { patient: PatientSession }) {
     <form className="data-form" onSubmit={submit}>
       <label>Chief complaint<textarea required maxLength={12000} value={complaint} onChange={e=>setComplaint(e.target.value)} placeholder="Describe the main reason for visit"/></label>
       <label>Symptoms<textarea value={symptoms} maxLength={4000} onChange={e=>setSymptoms(e.target.value)} placeholder="Symptoms reported by patient"/></label>
+      <div className="action-row"><button type="button" className="secondary-button" onClick={startVoiceCapture}>Start voice transcription</button><span className="muted-note">Browser speech recognition · review before saving</span></div>{voiceStatus&&<p className="muted-note" role="status">{voiceStatus}</p>}
       <label>Duration<input value={duration} maxLength={100} onChange={e=>setDuration(e.target.value)} placeholder="e.g. 2 days"/></label>
       <label>Known medical history<textarea value={history} maxLength={3000} onChange={e=>setHistory(e.target.value)}/></label>
       <label>Current medications<textarea value={medications} maxLength={2000} onChange={e=>setMedications(e.target.value)}/></label>
