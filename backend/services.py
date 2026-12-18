@@ -87,6 +87,11 @@ def write_clinical_audit(
 
 
 def join(venue_id, name, phone, priority=False, travel_min=15):
+    # Legacy venues remain readable for existing tokens, but cannot receive
+    # new registrations after the project moved to the single hospital venue.
+    if venue_id != "govt-hospital-hyderabad":
+        raise HTTPException(404, "This venue is not accepting new registrations")
+
     name = name.strip()
     phone = phone.strip()
 
