@@ -70,13 +70,13 @@ The backend serves web/frontend/dist when that build directory exists.
 From the repository root:
 
 ```powershell
-$env:PYTHONPATH="$PWD\\backend"
-pip install -r backend\\requirements-dev.txt
-pytest backend\\test_flow.py -q
-pip install -r ml\\requirements.txt
-$env:PYTHONPATH="$PWD\\ml"
-pytest ml\\test_model.py -q
-cd web\\frontend
+$env:PYTHONPATH="$PWD\backend"
+pip install -r backend\requirements-dev.txt
+pytest backend\test_flow.py -q
+pip install -r ml\requirements.txt
+$env:PYTHONPATH="$PWD\ml"
+pytest ml\test_model.py -q
+cd web\frontend
 npm ci
 npm run build
 ```
@@ -90,7 +90,7 @@ The H1 triage assistant is a machine-learning suggestion pipeline trained only o
 Train the model from the repository root:
 
 ```powershell
-pip install -r ml\\requirements.txt
+pip install -r ml\requirements.txt
 python -m ml.triage_train
 ```
 
