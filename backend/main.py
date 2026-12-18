@@ -565,7 +565,7 @@ def reset(
     raise HTTPException(
         403,
         "Destructive reset is disabled in this build. "
-        "Use normal token completion and 24-hour cleanup."
+        "Complete tokens through the normal workflow; retention is operator-managed."
     )
 
 
