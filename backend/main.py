@@ -183,6 +183,12 @@ class ClinicalReview(BaseModel):
 
 
 
+class BatchAssessmentRequest(BaseModel):
+    assessment_ids: list[str | int] = Field(min_length=1, max_length=50)
+
+
+
+
 
 # -------------------------
 # HEALTH CHECK
@@ -627,6 +633,33 @@ async def clinical_slip_extract(
     }
 
 
+@app.post("/clinical/intake/{token_id}/slip/structured")
+async def clinical_slip_extract_structured(
+    token_id: str,
+    file: UploadFile = File(...),
+    authorization: str | None = Header(default=None)
+):
+    require_customer(token_id, authorization)
+    from slip_ocr import MAX_UPLOAD_BYTES, extract_document_text
+    from document_extraction import extract_structured_fields
+
+    content = await file.read(MAX_UPLOAD_BYTES + 1)
+    await file.close()
+    try:
+        extracted_text = extract_document_text(content, file.filename or "upload")
+        structured = extract_structured_fields(extracted_text)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+    return {
+        "extracted_text": extracted_text,
+        "structured_draft": structured,
+        "warning": structured["warning"],
+    }
+
+
 @app.get("/clinician/me")
 def clinician_me(authorization: str | None = Header(default=None)):
     session = require_role(authorization, {"clinician", "admin"})
@@ -642,6 +675,15 @@ def clinician_assessments(
     if status not in {"pending_review", "reviewed", "all"}:
         raise HTTPException(400, "Invalid status filter")
     return services.list_clinical_assessments(status)
+
+
+@app.post("/clinician/assessments/batch")
+def clinician_assessments_batch(
+    body: BatchAssessmentRequest,
+    authorization: str | None = Header(default=None)
+):
+    require_role(authorization, {"clinician", "admin"})
+    return services.batch_assessment_overview(body.assessment_ids)
 
 
 @app.get("/clinician/assessments/{assessment_id}")
