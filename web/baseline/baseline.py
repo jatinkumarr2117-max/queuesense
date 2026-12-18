@@ -47,6 +47,15 @@ RF_KEYWORDS = {
     "RF_EYE_EMERGENCY": ["chemical in eye", "acid in eye", "sudden vision loss", "sudden blindness", "eye injury", "chemical splash eye"],
     "RF_BURNS_MAJOR": ["major burn", "large burn", "deep burn", "burns to face", "burns to airway", "electrical burn"],
 }
+L1_KEYWORDS = [
+    "unresponsive", "responds only to pain", "only responds to pain",
+    "active convulsion", "continuous seizure", "gasping", "blue lips",
+    "not breathing", "cannot breathe and blue", "shock", "cold clammy",
+    "uncontrolled massive bleeding", "bleeding heavily and faint",
+    "throat closing", "airway swelling", "anaphylaxis collapse",
+    "pesticide poisoning frothing", "frothing at mouth", "heavy secretions",
+    "hypoglycemia confused", "hypoglycaemia confused", "low sugar drowsy",
+]
 L3_KEYWORDS = ["fracture", "haddi toot", "bone broken", "appendic", "right lower abdomen", "kidney stone", "pathri", "jaundice", "peeliya", "deep wound", "persistent fever"]
 L5_KEYWORDS = ["refill", "medicine refill", "dawai lene", "dawai khatam", "certificate", "spectacles", "itching", "khujli", "ringworm", "daad", "routine checkup", "cold", "zukaam", "acidity", "toothache", "daant", "back pain", "kamar", "knee pain", "pimple", "old report"]
 DEPT_KEYWORDS = [
@@ -156,7 +165,11 @@ def predict(df):
         if pd.notna(age) and age < 0.25 and pd.notna(vitals.loc[i, "temp"]) and vitals.loc[i, "temp"] >= 38:
             flags.append("RF_HIGH_FEVER_INFANT")
         level_by_vitals = vitals_level(age, preg, vitals.loc[i])
-        if level_by_vitals == 1:
+        life_threat = any(term in complaint for term in L1_KEYWORDS)
+        spo2_value = vitals.loc[i, "spo2"]
+        if (pd.notna(spo2_value) and spo2_value < 90 and "RF_RESP_DISTRESS" in flags):
+            life_threat = True
+        if level_by_vitals == 1 or life_threat:
             level = 1
         elif flags or level_by_vitals == 2:
             level = 2
