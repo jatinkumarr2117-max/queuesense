@@ -776,6 +776,12 @@ def run_queue_checks():
 
 
 def create_clinical_intake(token_id, intake):
+    from clinical_validation import intake_quality, validate_vital_signs
+
+    intake = dict(intake)
+    intake["vital_signs"] = validate_vital_signs(intake.get("vital_signs") or {})
+    quality = intake_quality(intake)
+
     with connect(immediate=True) as c:
         token = c.execute(
             "SELECT id, venue_id FROM tokens WHERE id=?", (token_id,)
@@ -849,7 +855,8 @@ def create_clinical_intake(token_id, intake):
             )
 
         write_clinical_audit(
-            c, assessment_id, "intake_submitted", "patient", {}, timestamp
+            c, assessment_id, "intake_submitted", "patient",
+            {"intake_quality": quality}, timestamp
         )
         add_message(
             c, token_id, token["venue_id"],
@@ -862,9 +869,9 @@ def create_clinical_intake(token_id, intake):
         "token_id": token_id,
         "assessment_status": "pending_review",
         "triage_level": None,
+        "intake_quality": quality,
         "message": "Intake saved. A qualified clinician must assess the patient."
     }
-
 
 def list_clinical_assessments(status="pending_review"):
     with connect() as c:
@@ -906,6 +913,8 @@ def get_clinical_assessment(assessment_id):
             raise HTTPException(404, "Assessment not found")
         result = dict(row)
         result["intake"] = json.loads(result.pop("intake_json") or "{}")
+        from clinical_validation import intake_quality
+        result["intake_quality"] = intake_quality(result["intake"])
         result["red_flag_codes"] = json.loads(result.get("red_flag_codes") or "[]")
         if result.get("assessment_status") != "reviewed":
             result["triage_level"] = None
