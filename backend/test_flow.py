@@ -331,6 +331,30 @@ def test_http_api_end_to_end(database, monkeypatch):
         assert queue.status_code == 200
         assert queue.json()["tokens"][0]["triage_level"] == 2
 
+        capacity = client.get(
+            "/operations/capacity/govt-hospital-hyderabad",
+            headers=staff_headers,
+        )
+        assert capacity.status_code == 200
+        assert capacity.json()["waiting"] == 1
+        assert capacity.json()["serving"] == 0
+
+        scenario = client.post(
+            "/operations/simulate/govt-hospital-hyderabad",
+            headers=staff_headers,
+            json={
+                "horizon_minutes": 60,
+                "counters": 5,
+                "avg_service_min": 15,
+                "arrival_rate_per_hour": 10,
+                "surge_factor": 2,
+                "break_minutes": 0,
+            },
+        )
+        assert scenario.status_code == 200
+        assert scenario.json()["simulation_only"] is True
+        assert scenario.json()["live_queue_modified"] is False
+
         called = client.post(
             "/call-next/govt-hospital-hyderabad", headers=staff_headers
         )
@@ -558,3 +582,49 @@ def test_batch_assessment_overview_is_bounded_and_makes_no_clinical_decisions(da
     with pytest.raises(Exception) as oversized:
         services.batch_assessment_overview(list(range(51)))
     assert getattr(oversized.value, "status_code", None) == 400
+
+
+def test_capacity_snapshot_reports_aggregate_workload_without_patient_identifiers(database):
+    first = register("Capacity Patient One", "9990001191")
+    second = register("Capacity Patient Two", "9990001192")
+    services.create_clinical_intake(
+        first["token_id"],
+        {"chief_complaint": "Synthetic complaint", "vital_signs": {}},
+    )
+    snapshot = __import__("capacity_intelligence").capacity_snapshot(
+        "govt-hospital-hyderabad"
+    )
+    assert snapshot["waiting"] == 2
+    assert snapshot["serving"] == 0
+    assert snapshot["configured_counters"] == 5
+    assert snapshot["service_sample_count"] == 0
+    assert snapshot["departments"][0]["estimate_basis"] == "venue_configured_fallback"
+    assert "patient_name" not in snapshot
+    assert "token_id" not in snapshot
+
+
+def test_capacity_simulation_is_read_only_and_bounds_projected_backlog(database):
+    patient = register("Simulation Patient", "9990001193")
+    before = services.public_queue("govt-hospital-hyderabad")
+    result = __import__("capacity_intelligence").simulate_capacity(
+        "govt-hospital-hyderabad",
+        60, 2, 10, 20, 2, 0,
+    )
+    after = services.public_queue("govt-hospital-hyderabad")
+    assert result["simulation_only"] is True
+    assert result["live_queue_modified"] is False
+    assert result["projected_arrivals"] == 40
+    assert result["projected_backlog"] == 29
+    assert before["waiting"] == after["waiting"] == 1
+    assert patient["token_id"]
+
+
+def test_capacity_simulation_handles_zero_arrivals_and_breaks(database):
+    result = __import__("capacity_intelligence").simulate_capacity(
+        "govt-hospital-hyderabad",
+        60, 5, 15, 0, 1, 60,
+    )
+    assert result["projected_arrivals"] == 0
+    assert result["estimated_service_capacity"] == 0
+    assert result["projected_backlog"] == 0
+    assert result["projected_utilization_pct"] == 0
