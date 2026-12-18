@@ -19,7 +19,7 @@ def make_data(n=20000, seed=42):
     queue_length = rng.integers(0, 201, n)     # people ahead
     priority_share = rng.uniform(0, 0.4, n)    # share of priority patients
 
-    hf = np.array([HOUR_FACTOR[h] for h in hour])
+    hf = np.array([HOUR_FACTOR.get(h, 0.9) for h in hour])
     hf_prev = np.array([HOUR_FACTOR.get(h - 1, 0.9) for h in hour])
     wf = np.array([WEEKDAY_FACTOR[d] for d in weekday])
 

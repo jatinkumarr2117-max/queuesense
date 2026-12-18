@@ -25,7 +25,7 @@ This is a source-code and CI inventory, not a clinical, privacy or security cert
 | Observation watch | Time-stamped vital observations; staff can raise a reasoned manual concern; clinician/admin acknowledgement is recorded | Manual staff observation only. No automated deterioration detection, trend scoring, protocol timer or autonomous escalation. |
 | Capacity intelligence | Aggregate workload, service-time samples, department workload, operational wait ranges and congestion indicators | Estimates are operational planning aids, not patient-specific or clinically validated forecasts. |
 | Digital-twin scenario lab | Read-only what-if calculator for counters, service time, arrivals, surge and breaks; does not mutate the live queue | Not a live 3D hospital twin; scenarios use simplifying assumptions. |
-| Waiting-time ML | Separate LightGBM experiment and API trained on synthetic simulated queues | Not yet integrated into the live capacity workspace; outputs are not validated real-world ETAs. |
+| Waiting-time ML | LightGBM experiment trained on synthetic simulated queues; Capacity Intelligence optionally displays its estimate when model/dependencies are available | Synthetic only; not a validated real-world ETA. It does not affect queue order or clinical priority. |
 | Admin analytics | Venue controls, aggregate dashboard and capacity workspace | Add historical trends, date filters and more complete audit/reporting. |
 | Deployment | Multi-stage Dockerfile, Docker Compose with persistent SQLite volume, Render Blueprint and CI container build | No cloud deployment has been performed or smoke-tested. Current container is a single-instance demo using SQLite. |
 | CI/testing | Backend workflow tests, frontend TypeScript/Vite build, high-severity npm audit, synthetic triage training/tests and Docker image build | Add browser end-to-end, concurrency, migration, backup/restore and deployment smoke tests. |
@@ -44,6 +44,7 @@ This is a source-code and CI inventory, not a clinical, privacy or security cert
 - Observation Watch stores staff-entered measurements and concerns. It does not interpret measurements or predict deterioration.
 - Batch assessment overview sorts only clinician-confirmed priority and keeps pending items separate.
 - Capacity simulation is isolated and does not change live queue records.
+- Capacity Intelligence can optionally display the synthetic LightGBM wait estimate; unavailable dependencies/artifacts result in an unavailable value, not a failure of the core API.
 - The Docker image builds the frontend and trains the synthetic H1 model artifact during image construction.
 
 ## 3. Safety and deployment constraints
@@ -73,7 +74,7 @@ This is a source-code and CI inventory, not a clinical, privacy or security cert
 - Protocol-configured reassessment reminders and longitudinal deterioration trend workflow.
 - Explicit department transfer/reassignment.
 - Dedicated nurse, doctor and administrator workspaces.
-- Integrate the experimental waiting-time model into capacity intelligence only with uncertainty and synthetic-data disclosure.
+- Keep the experimental wait estimate clearly labelled and improve uncertainty calibration only with appropriately sourced operational data.
 - Historical congestion analysis based on appropriately sourced data.
 - More complete patient communication and notifications.
 
