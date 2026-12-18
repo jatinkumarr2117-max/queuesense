@@ -118,6 +118,6 @@ See .env.example. Staff, admin, and clinician passwords must be configured befor
 
 - The clinician assigns triage level manually; no automated triage model is connected.
 - The LightGBM wait-time model was trained on synthetic simulation data. Its output must not be represented as a validated real-world hospital estimate.
-- Patient slip extraction accepts PDF, PNG and JPEG files in memory (5 MB / 5-page limit). Text-based PDFs work directly; scanned PDFs and images require the Tesseract OCR executable. OCR output is an editable draft and must be checked against the original. Uploaded files are not persisted.
+- Patient slip extraction accepts PDF, PNG and JPEG files in memory (5 MB / 5-page limit); compatible mobile browsers can open the rear camera directly from the slip input. Text-based PDFs work directly; scanned PDFs and images require the Tesseract OCR executable. OCR output is an editable draft and must be checked against the original. Uploaded files are not persisted.
 - The current shared-password role login is a prototype. Production requires individual accounts, secure password storage/identity provider integration, role governance, HTTPS, rate limiting at the edge, backups, monitoring, retention controls, and privacy/security review.
 - Validate queue rules and clinical workflows with hospital staff before any real-world deployment.
