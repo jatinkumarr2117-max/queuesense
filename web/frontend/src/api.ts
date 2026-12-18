@@ -8,7 +8,7 @@ const api = axios.create({
 
 api.interceptors.request.use((config) => {
   if (!config.headers.Authorization) {
-    const staffToken = localStorage.getItem('qs_staff_token')
+    const staffToken = sessionStorage.getItem('qs_staff_token')
     if (staffToken) config.headers.Authorization = 'Bearer ' + staffToken
   }
   return config
