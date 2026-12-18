@@ -252,11 +252,14 @@ def customer_status(token_id):
                 v.counters,
                 v.avg_service,
                 COALESCE((
-                    SELECT a.triage_level
+                    SELECT CASE
+                        WHEN a.assessment_status = 'reviewed'
+                        THEN a.triage_level
+                        ELSE 6
+                    END
                     FROM clinical_assessments a
                     WHERE a.token_id = t.id
-                      AND a.assessment_status = 'reviewed'
-                    ORDER BY a.updated_at DESC
+                    ORDER BY a.created_at DESC
                     LIMIT 1
                 ), 6) AS clinical_rank
             FROM tokens t
@@ -277,11 +280,14 @@ def customer_status(token_id):
               AND t.status='waiting'
               AND (
                 COALESCE((
-                    SELECT a.triage_level
+                    SELECT CASE
+                        WHEN a.assessment_status = 'reviewed'
+                        THEN a.triage_level
+                        ELSE 6
+                    END
                     FROM clinical_assessments a
                     WHERE a.token_id = t.id
-                      AND a.assessment_status = 'reviewed'
-                    ORDER BY a.updated_at DESC
+                    ORDER BY a.created_at DESC
                     LIMIT 1
                 ), 6) < ?
                 OR (
@@ -469,11 +475,14 @@ def call_next(venue_id):
             WHERE t.venue_id=? AND t.status='waiting'
             ORDER BY
                 COALESCE((
-                    SELECT a.triage_level
+                    SELECT CASE
+                        WHEN a.assessment_status = 'reviewed'
+                        THEN a.triage_level
+                        ELSE 6
+                    END
                     FROM clinical_assessments a
                     WHERE a.token_id = t.id
-                      AND a.assessment_status = 'reviewed'
-                    ORDER BY a.updated_at DESC
+                    ORDER BY a.created_at DESC
                     LIMIT 1
                 ), 6) ASC,
                 t.priority DESC,
