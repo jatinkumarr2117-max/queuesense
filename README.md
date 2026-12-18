@@ -78,6 +78,20 @@ npm run build
 
 GitHub Actions runs the backend workflow tests and frontend TypeScript/Vite production build on pushes and pull requests.
 
+## Optional ML wait-time API
+
+The repository includes a separate LightGBM wait-time model under ml/. It is trained on synthetic queue simulations and is not a clinical triage model or a validated hospital ETA. It is currently a standalone API, not a source of clinical priority.
+
+Run it in a separate terminal:
+
+```powershell
+cd ml
+pip install -r requirements.txt
+python -m uvicorn ml_api:app --host 127.0.0.1 --port 8001 --reload
+```
+
+Open http://127.0.0.1:8001/docs to test the prediction endpoint. The API expects hour, weekday, queue length, counter count, priority share, and recent service time.
+
 ## Required environment variables
 
 See .env.example. Staff, admin, and clinician passwords must be configured before those roles can sign in. QS_AUTH_SECRET must be a random value with at least 32 characters.
