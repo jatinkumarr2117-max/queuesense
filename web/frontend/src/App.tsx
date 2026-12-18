@@ -419,13 +419,35 @@ function ClinicalIntakeForm({ patient }: { patient: PatientSession }) {
   const [slipFile,setSlipFile]=useState<File|null>(null)
   const [slipBusy,setSlipBusy]=useState(false)
   const [slipWarning,setSlipWarning]=useState('')
+  const [structuredDraft,setStructuredDraft]=useState<Record<string,any>|null>(null)
+  const applyStructuredDraft=()=>{
+    if(!structuredDraft?.fields)return
+    const fields=structuredDraft.fields
+    if(fields.chief_complaint?.value)setComplaint(String(fields.chief_complaint.value).slice(0,12000))
+    if(fields.age_years?.value!=null)setAge(String(fields.age_years.value))
+    if(fields.medications?.value)setMedications(String(fields.medications.value).slice(0,2000))
+    if(fields.allergies?.value)setAllergies(String(fields.allergies.value).slice(0,1000))
+    setVitals(v=>{
+      const next={...v}
+      if(fields.temperature_c?.value!=null)next.temp_c=String(fields.temperature_c.value)
+      if(fields.pulse_bpm?.value!=null)next.pulse_bpm=String(fields.pulse_bpm.value)
+      if(fields.spo2_pct?.value!=null)next.spo2_pct=String(fields.spo2_pct.value)
+      if(fields.blood_pressure?.value){
+        next.bp_systolic=String(fields.blood_pressure.value.systolic)
+        next.bp_diastolic=String(fields.blood_pressure.value.diastolic)
+      }
+      return next
+    })
+    setSlipWarning('Candidates copied into editable fields. Verify every value against the original slip before submitting.')
+  }
   const extractSlip=async()=>{
     if(!slipFile)return
     setSlipBusy(true);setError('');setSlipWarning('')
     try {
       const form=new FormData()
       form.append('file',slipFile)
-      const res=await api.post('/clinical/intake/'+encodeURIComponent(patient.tokenId)+'/slip',form,{headers:{Authorization:'Bearer '+patient.accessKey,'Content-Type':'multipart/form-data'}})
+      const res=await api.post('/clinical/intake/'+encodeURIComponent(patient.tokenId)+'/slip/structured',form,{headers:{Authorization:'Bearer '+patient.accessKey,'Content-Type':'multipart/form-data'}})
+      setStructuredDraft(res.data.structured_draft||null)
       setComplaint(v=>(v ? v+'\n\n[Text extracted from uploaded slip — verify]\n'+res.data.extracted_text : res.data.extracted_text).slice(0,12000))
       setSlipWarning(res.data.warning||'Check the extracted text against the original slip.')
     } catch(e){setError(errorMessage(e))}
@@ -444,7 +466,7 @@ function ClinicalIntakeForm({ patient }: { patient: PatientSession }) {
     finally{setBusy(false)}
   }
   return <section className="panel form-panel clinical-intake"><PanelHeading icon={<HeartPulse size={19}/>} title={'Clinical intake · Token #'+patient.number} subtitle="Record information for clinician review. This form does not generate a diagnosis or automated priority."/>
-    <div className="settings-block"><strong>Upload a general slip (optional)</strong><p>Upload a PDF, PNG or JPEG. Extracted text is added as an editable draft; the file is processed in memory and not stored.</p><div className="clinical-fields"><label>Take a photo of the slip or choose a file<input type="file" accept=".pdf,image/png,image/jpeg" capture="environment" onChange={e=>setSlipFile(e.target.files?.[0]||null)}/></label><button type="button" className="secondary-button" disabled={!slipFile||slipBusy} onClick={()=>void extractSlip()}>{slipBusy?'Extracting…':'Extract text from slip'}</button></div>{slipWarning&&<p className="muted-note">{slipWarning}</p>}</div>
+    <div className="settings-block"><strong>Upload a general slip (optional)</strong><p>Upload a PDF, PNG or JPEG. Extracted text is added as an editable draft; the file is processed in memory and not stored.</p><div className="clinical-fields"><label>Take a photo of the slip or choose a file<input type="file" accept=".pdf,image/png,image/jpeg" capture="environment" onChange={e=>setSlipFile(e.target.files?.[0]||null)}/></label><button type="button" className="secondary-button" disabled={!slipFile||slipBusy} onClick={()=>void extractSlip()}>{slipBusy?'Extracting…':'Extract text from slip'}</button></div>{slipWarning&&<p className="muted-note">{slipWarning}</p>}{structuredDraft&&<div className="settings-block"><strong>Structured extraction candidates · Unverified</strong><p>Only explicit label/value matches are shown. Review each source excerpt before applying.</p>{Object.entries(structuredDraft.fields||{}).filter(([,candidate]:any)=>candidate).map(([key,candidate]:any)=><p key={key}><strong>{key}:</strong> {JSON.stringify(candidate.value)} <span className="muted-note">Source: {candidate.source_excerpt}</span></p>)}<button type="button" className="secondary-button" onClick={applyStructuredDraft}>Copy candidates into editable fields</button></div>}</div>
     <form className="data-form" onSubmit={submit}>
       <label>Chief complaint<textarea required maxLength={12000} value={complaint} onChange={e=>setComplaint(e.target.value)} placeholder="Describe the main reason for visit"/></label>
       <label>Symptoms<textarea value={symptoms} maxLength={4000} onChange={e=>setSymptoms(e.target.value)} placeholder="Symptoms reported by patient"/></label>
