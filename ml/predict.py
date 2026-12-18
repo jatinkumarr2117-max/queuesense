@@ -1,8 +1,15 @@
 import joblib
-import pandas as pd
-from simulate import FEATURES
+from pathlib import Path
 
-_model = joblib.load("model.joblib")
+import pandas as pd
+
+try:
+    from .simulate import FEATURES
+except ImportError:
+    from simulate import FEATURES
+
+MODEL_PATH = Path(__file__).resolve().with_name("model.joblib")
+_model = joblib.load(MODEL_PATH)
 
 
 def predict_wait(hour, weekday, queue_length, counters,
