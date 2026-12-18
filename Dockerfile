@@ -32,4 +32,4 @@ RUN mkdir -p /data && python -m ml.triage_train
 WORKDIR /app/backend
 EXPOSE 8000
 VOLUME ["/data"]
-CMD ["sh", "-c", "python -m uvicorn main:app --host 0.0.0.0 --port \${PORT:-8000}"]
+CMD ["sh", "-c", "python -m uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000}"]

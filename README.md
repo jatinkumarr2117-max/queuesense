@@ -77,10 +77,10 @@ The repository includes a multi-stage Docker build. It builds the React frontend
 2. Replace every placeholder with private values. Use a unique random QS_AUTH_SECRET of at least 32 characters and different passwords for staff, admin and clinician roles.
 3. Run from the repository root:
 
-\`\`\`powershell
+```powershell
 docker compose up --build -d
 docker compose logs -f app
-\`\`\`
+```
 
 Open http://localhost:8000. The API health check is http://localhost:8000/health and API documentation is http://localhost:8000/docs.
 
@@ -102,7 +102,8 @@ pip install -r backend\requirements-dev.txt
 pytest backend\test_flow.py -q
 pip install -r ml\requirements.txt
 $env:PYTHONPATH="$PWD\ml"
-pytest ml\test_model.py -q
+python -m ml.triage_train
+pytest ml\test_model.py ml\test_triage_model.py -q
 cd web\frontend
 npm ci
 npm run build
