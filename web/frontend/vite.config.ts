@@ -19,6 +19,7 @@ export default defineConfig({
       '/cancel': 'http://127.0.0.1:8000',
       '/call-next': 'http://127.0.0.1:8000',
       '/finish': 'http://127.0.0.1:8000',
+      '/operations': 'http://127.0.0.1:8000',
     },
   },
 })
