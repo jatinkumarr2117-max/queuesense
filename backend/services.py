@@ -163,9 +163,16 @@ def join(venue_id, name, phone, priority=False, travel_min=15):
     return {"token_id": token_id, "access_key": access_key, "number": number}
 
 def venue_list():
+    # Keep legacy venues in SQLite for historical token/message references,
+    # but expose only the configured Government Hospital for new UI sessions.
     with connect() as c:
         rows = c.execute(
-            "SELECT * FROM venues ORDER BY name"
+            """
+            SELECT * FROM venues
+            WHERE id = ?
+            ORDER BY name
+            """,
+            ("govt-hospital-hyderabad",)
         ).fetchall()
 
         return [dict(row) for row in rows]
