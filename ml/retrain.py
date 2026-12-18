@@ -5,7 +5,10 @@ from lightgbm import LGBMRegressor
 from sklearn.metrics import mean_absolute_error
 from sklearn.model_selection import train_test_split
 
-from simulate import make_data, FEATURES
+try:
+    from .simulate import make_data, FEATURES
+except ImportError:
+    from simulate import make_data, FEATURES
 
 BASE_DIR = Path(__file__).resolve().parent
 
