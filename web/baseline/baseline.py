@@ -137,7 +137,10 @@ def vitals_level(age, preg, v):
         danger |= (pd.notna(sbp) and sbp >= 160) or (pd.notna(dbp) and dbp >= 110)
     if danger:
         return 2
-    # The H1 amber-fever threshold applies only from 3 months of age.\n    amber = (pd.notna(spo2) and 92 <= spo2 <= 93) or (\n        pd.notna(age) and age >= 0.25 and pd.notna(temp) and temp >= 39.1\n    )
+    # The H1 amber-fever threshold applies only from 3 months of age.
+    amber = (pd.notna(spo2) and 92 <= spo2 <= 93) or (
+        pd.notna(age) and age >= 0.25 and pd.notna(temp) and temp >= 39.1
+    )
     if pd.notna(age) and age >= 16 and pd.notna(hr):
         amber |= 111 <= hr <= 130
     if preg == "Y":
