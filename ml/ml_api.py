@@ -1,6 +1,9 @@
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
-from predict import predict_wait
+try:
+    from .predict import predict_wait
+except ImportError:
+    from predict import predict_wait
 
 app = FastAPI(title="QueueSense ML")
 @app.get("/")
