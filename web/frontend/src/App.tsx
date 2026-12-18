@@ -117,7 +117,11 @@ function App() {
   useEffect(() => {
     if (!venueId) return
     let alive = true
+    let running = false
+    let timer: number | undefined
     const run = async () => {
+      if (!alive || running || document.visibilityState === 'hidden') return
+      running = true
       try {
         const pub = await api.get<QueueSummary>('/queue/' + encodeURIComponent(venueId))
         if (!alive) return
@@ -127,16 +131,34 @@ function App() {
           if (alive) setStaffQueue(staff.data)
         } else setStaffQueue(null)
       } catch (e) { if (alive) setError(errorMessage(e)) }
+      finally {
+        running = false
+        if (alive) timer = window.setTimeout(run, 15000)
+      }
     }
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && !running) {
+        if (timer !== undefined) window.clearTimeout(timer)
+        void run()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
     void run()
-    const timer = window.setInterval(run, 15000)
-    return () => { alive = false; window.clearInterval(timer) }
+    return () => {
+      alive = false
+      if (timer !== undefined) window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
   }, [venueId, staffToken])
 
   useEffect(() => {
     if (!activePatient) return
     let alive = true
+    let running = false
+    let timer: number | undefined
     const run = async () => {
+      if (!alive || running || document.visibilityState === 'hidden') return
+      running = true
       try {
         const headers = { Authorization: 'Bearer ' + activePatient.accessKey }
         const [s, m] = await Promise.all([
@@ -145,10 +167,24 @@ function App() {
         ])
         if (alive) { setPatientStatus(s.data); setMessages(Array.isArray(m.data) ? m.data : []) }
       } catch (e) { if (alive) setError(errorMessage(e)) }
+      finally {
+        running = false
+        if (alive) timer = window.setTimeout(run, 15000)
+      }
     }
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && !running) {
+        if (timer !== undefined) window.clearTimeout(timer)
+        void run()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
     void run()
-    const timer = window.setInterval(run, 15000)
-    return () => { alive = false; window.clearInterval(timer) }
+    return () => {
+      alive = false
+      if (timer !== undefined) window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
   }, [activePatient])
 
   const navigate = (next: Page) => { setPage(next); setSidebarOpen(false); setError(''); setSuccess('') }
