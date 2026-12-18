@@ -132,3 +132,14 @@ See .env.example. Staff, admin, and clinician passwords must be configured befor
 - Login throttling in this prototype is process-local. It protects a single demo process but is not a substitute for a shared rate-limit store or reverse-proxy controls in a multi-worker deployment.
 - The API readiness endpoint checks that SQLite can execute a query. It does not replace monitoring, backup verification, or disaster-recovery testing.
 - Validate queue rules and clinical workflows with hospital staff before any real-world deployment.
+
+## Phase 4 — Operational capacity intelligence
+
+The Capacity Intelligence workspace adds staff/admin-protected operational analytics:
+
+- Aggregate waiting and serving workload, configured counter count, and estimated counter utilisation.
+- Department workload summaries and operational wait ranges. The estimate uses recent completed service durations only when at least three usable samples exist; otherwise it falls back to the venue's configured average service time. Fewer than ten samples are labelled low confidence.
+- Simple congestion indicators for all counters busy, high waiting workload per counter, and a recorded venue delay.
+- A digital-twin scenario calculator for horizon, counter count, service duration, arrival rate, demand surge and break time. It is a read-only fluid-queue calculation and never creates tokens or updates live venue settings.
+
+The wait estimate is an operational planning range, not an appointment promise. It does not incorporate clinical priority, acuity, patient-level predictions, or department-specific staffing allocation. The scenario lab assumes evenly distributed arrivals and constant service time; it is illustrative rather than a validated forecast. Staff must use hospital procedures and judgement when making staffing or operational decisions. No automated capacity output changes clinical triage or queue priority.
