@@ -229,6 +229,7 @@ def staff_queue(venue_id):
                 t.joined_at, t.called_at,
                 ca.triage_level,
                 ca.department,
+                ca.red_flag_codes,
                 ca.assessment_status AS clinical_status
             FROM tokens t
             LEFT JOIN clinical_assessments ca
@@ -258,8 +259,16 @@ def staff_queue(venue_id):
         for token in tokens:
             if token.get("clinical_status") != "reviewed":
                 token["triage_level"] = None
-            elif token.get("triage_level") is not None:
-                token["triage_level"] = int(token["triage_level"])
+                token["red_flag_codes"] = []
+            else:
+                if token.get("triage_level") is not None:
+                    token["triage_level"] = int(token["triage_level"])
+                try:
+                    token["red_flag_codes"] = json.loads(
+                        token.get("red_flag_codes") or "[]"
+                    )
+                except (TypeError, ValueError):
+                    token["red_flag_codes"] = []
 
         return {
             "venue": dict(venue),
