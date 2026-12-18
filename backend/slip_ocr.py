@@ -4,6 +4,7 @@ Uploaded files are never persisted. OCR output is untrusted draft text and must
 be checked against the original document by the patient/clinician.
 """
 from io import BytesIO
+import os
 
 import fitz
 from PIL import Image, ImageOps
@@ -16,7 +17,10 @@ MAX_EXTRACTED_CHARS = 12000
 def _ocr_image(image):
     try:
         import pytesseract
-        return pytesseract.image_to_string(ImageOps.grayscale(image))
+        return pytesseract.image_to_string(
+            ImageOps.grayscale(image),
+            lang=os.getenv('QS_TESSERACT_LANG', 'eng')
+        )
     except ImportError as exc:
         raise RuntimeError("Install pytesseract to OCR image-based slips.") from exc
     except Exception as exc:
