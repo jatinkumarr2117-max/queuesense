@@ -95,3 +95,104 @@ def test_queue_lifecycle(database):
 
     assert services.finish_token(patient["token_id"])["ok"] is True
     assert services.customer_status(patient["token_id"])["status"] == "done"
+
+def test_legacy_integer_id_database_remains_compatible(database):
+    import sqlite3
+
+    # Recreate the earlier production-like schema that existed before the
+    # UUID/new-audit migration. Existing venue rows are retained.
+    with sqlite3.connect(db.DB_PATH) as connection:
+        connection.executescript(
+            """
+            DROP TABLE messages;
+            DROP TABLE clinical_assessment_audit;
+            DROP TABLE clinical_assessments;
+            DROP TABLE tokens;
+
+            CREATE TABLE tokens(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                venue_id TEXT NOT NULL,
+                number INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                phone TEXT NOT NULL,
+                priority INTEGER DEFAULT 0,
+                travel_min INTEGER DEFAULT 15,
+                status TEXT NOT NULL DEFAULT 'waiting',
+                joined_at TEXT NOT NULL,
+                called_at TEXT,
+                finished_at TEXT,
+                alerted_leave INTEGER DEFAULT 0,
+                asked_still INTEGER DEFAULT 0,
+                asked_at TEXT,
+                access_key_hash TEXT
+            );
+
+            CREATE TABLE messages(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                token_id INTEGER NOT NULL,
+                venue_id TEXT NOT NULL,
+                text TEXT NOT NULL,
+                kind TEXT DEFAULT 'info',
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE clinical_assessments(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                token_id INTEGER NOT NULL,
+                triage_level TEXT NOT NULL
+                    CHECK(triage_level IN ('1','2','3','4','5','ABSTAIN')),
+                department TEXT,
+                red_flag_codes TEXT NOT NULL DEFAULT '[]',
+                confidence REAL,
+                model_version TEXT,
+                assessment_status TEXT NOT NULL DEFAULT 'pending_review',
+                override_reason TEXT,
+                created_at TEXT NOT NULL,
+                original_triage_level TEXT,
+                reviewed_by TEXT,
+                reviewed_at TEXT,
+                model_output_json TEXT,
+                intake_json TEXT,
+                updated_at TEXT,
+                reviewer_role TEXT,
+                reviewer_note TEXT
+            );
+
+            CREATE TABLE clinical_assessment_audit(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                assessment_id INTEGER NOT NULL,
+                clinician_id TEXT,
+                action TEXT NOT NULL,
+                previous_triage_level TEXT,
+                new_triage_level TEXT,
+                reason TEXT,
+                created_at TEXT NOT NULL
+            );
+            """
+        )
+
+    patient = register("Legacy Schema Patient", "9990001008")
+    assert isinstance(patient["token_id"], int)
+
+    intake = services.create_clinical_intake(
+        patient["token_id"],
+        {"chief_complaint": "Synthetic legacy test", "vital_signs": {}},
+    )
+    assert isinstance(intake["assessment_id"], int)
+    assert intake["triage_level"] is None
+
+    pending = services.get_clinical_assessment(intake["assessment_id"])
+    assert pending["assessment_status"] == "pending_review"
+    assert pending["triage_level"] is None
+
+    services.review_clinical_assessment(
+        intake["assessment_id"], 1, "Emergency/Casualty",
+        ["RF_TEST"], "Legacy database review", "", "clinician"
+    )
+    audit = services.clinical_assessment_audit(intake["assessment_id"])
+    assert audit[-1]["actor_role"] == "clinician"
+    assert audit[-1]["details"]["new_triage_level"] == 1
+
+    called = services.call_next("clinic-raman")
+    assert called["called"]["id"] == patient["token_id"]
+
