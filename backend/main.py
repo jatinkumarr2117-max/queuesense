@@ -586,6 +586,33 @@ def clinical_intake(
     return services.create_clinical_intake(token_id, body.model_dump())
 
 
+@app.post("/clinical/intake/{token_id}/slip")
+async def clinical_slip_extract(
+    token_id: str,
+    file: UploadFile = File(...),
+    authorization: str | None = Header(default=None)
+):
+    require_customer(token_id, authorization)
+    from slip_ocr import MAX_UPLOAD_BYTES, extract_document_text
+
+    content = await file.read(MAX_UPLOAD_BYTES + 1)
+    await file.close()
+    try:
+        extracted_text = extract_document_text(content, file.filename or "upload")
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+    return {
+        "extracted_text": extracted_text,
+        "warning": (
+            "OCR can misread names, medicines, numbers and vital signs. "
+            "Check the original slip and correct this text before submitting."
+        )
+    }
+
+
 @app.get("/clinician/me")
 def clinician_me(authorization: str | None = Header(default=None)):
     session = require_role(authorization, {"clinician", "admin"})
