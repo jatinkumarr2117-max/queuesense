@@ -78,6 +78,19 @@ npm run build
 
 GitHub Actions runs the backend workflow tests and frontend TypeScript/Vite production build on pushes and pull requests.
 
+## Synthetic clinician-assist triage model
+
+The H1 triage assistant is a machine-learning suggestion pipeline trained only on the synthetic hackathon dataset. It combines text and structured intake features with the repository's hard-coded escalation rules. It can abstain when the input is insufficient or model confidence is low. Its suggestions are shown only to authenticated clinicians and do not change queue priority until a clinician records the review.
+
+Train the model from the repository root:
+
+```powershell
+pip install -r ml\\requirements.txt
+python -m ml.triage_train
+```
+
+This generates ml/triage_model.joblib. The clinician review screen uses that artifact when present. The model is not clinically validated and must never be used for real patient care.
+
 ## Optional ML wait-time API
 
 The repository includes a separate LightGBM wait-time model under ml/. It is trained on synthetic queue simulations and is not a clinical triage model or a validated hospital ETA. It is currently a standalone API, not a source of clinical priority.
