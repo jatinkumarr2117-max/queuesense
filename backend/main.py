@@ -250,7 +250,7 @@ def admin_login(
         ""
     )
 
-    if not expected or body.password != expected:
+    if not expected or not hmac.compare_digest(body.password, expected):
         raise HTTPException(
             401,
             "Incorrect admin password or admin password is not configured"
@@ -565,7 +565,7 @@ def reset(
 def clinician_login(body: Login, request: Request):
     rate_limit(request, "clinician-login", 5)
     expected = os.getenv("QS_CLINICIAN_PASSWORD", "")
-    if not expected or body.password != expected:
+    if not expected or not hmac.compare_digest(body.password, expected):
         raise HTTPException(401, "Clinician password is incorrect or not configured")
     return {
         "access_token": make_session("clinician"),
