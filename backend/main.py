@@ -30,6 +30,7 @@ from auth import (
 )
 
 import services
+import capacity_intelligence
 from loop import alert_loop
 
 
@@ -180,6 +181,20 @@ class ClinicalReview(BaseModel):
     reviewer_note: str = Field(default="", max_length=2000)
     override_reason: str = Field(default="", max_length=1000)
     model_suggestion: dict | None = None
+
+
+
+class BatchAssessmentRequest(BaseModel):
+    assessment_ids: list[str | int] = Field(min_length=1, max_length=50)
+
+
+class CapacitySimulationRequest(BaseModel):
+    horizon_minutes: int = Field(default=60, ge=15, le=480)
+    counters: int = Field(default=5, ge=1, le=30)
+    avg_service_min: float = Field(default=15, gt=0, le=180)
+    arrival_rate_per_hour: float = Field(default=8, ge=0, le=300)
+    surge_factor: float = Field(default=1, ge=0.25, le=5)
+    break_minutes: int = Field(default=0, ge=0, le=120)
 
 
 
@@ -516,6 +531,37 @@ def venue_delay(
 
 
 # -------------------------
+# OPERATIONAL CAPACITY INTELLIGENCE
+# -------------------------
+
+@app.get("/operations/capacity/{venue_id}")
+def operations_capacity(
+    venue_id: str,
+    authorization: str | None = Header(default=None)
+):
+    require_role(authorization, {"staff", "admin"})
+    return capacity_intelligence.capacity_snapshot(venue_id)
+
+
+@app.post("/operations/simulate/{venue_id}")
+def operations_capacity_simulation(
+    venue_id: str,
+    body: CapacitySimulationRequest,
+    authorization: str | None = Header(default=None)
+):
+    require_role(authorization, {"staff", "admin"})
+    return capacity_intelligence.simulate_capacity(
+        venue_id,
+        body.horizon_minutes,
+        body.counters,
+        body.avg_service_min,
+        body.arrival_rate_per_hour,
+        body.surge_factor,
+        body.break_minutes,
+    )
+
+
+# -------------------------
 # ADMIN SIMULATION
 # -------------------------
 
@@ -627,6 +673,33 @@ async def clinical_slip_extract(
     }
 
 
+@app.post("/clinical/intake/{token_id}/slip/structured")
+async def clinical_slip_extract_structured(
+    token_id: str,
+    file: UploadFile = File(...),
+    authorization: str | None = Header(default=None)
+):
+    require_customer(token_id, authorization)
+    from slip_ocr import MAX_UPLOAD_BYTES, extract_document_text
+    from document_extraction import extract_structured_fields
+
+    content = await file.read(MAX_UPLOAD_BYTES + 1)
+    await file.close()
+    try:
+        extracted_text = extract_document_text(content, file.filename or "upload")
+        structured = extract_structured_fields(extracted_text)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+    return {
+        "extracted_text": extracted_text,
+        "structured_draft": structured,
+        "warning": structured["warning"],
+    }
+
+
 @app.get("/clinician/me")
 def clinician_me(authorization: str | None = Header(default=None)):
     session = require_role(authorization, {"clinician", "admin"})
@@ -642,6 +715,15 @@ def clinician_assessments(
     if status not in {"pending_review", "reviewed", "all"}:
         raise HTTPException(400, "Invalid status filter")
     return services.list_clinical_assessments(status)
+
+
+@app.post("/clinician/assessments/batch")
+def clinician_assessments_batch(
+    body: BatchAssessmentRequest,
+    authorization: str | None = Header(default=None)
+):
+    require_role(authorization, {"clinician", "admin"})
+    return services.batch_assessment_overview(body.assessment_ids)
 
 
 @app.get("/clinician/assessments/{assessment_id}")
@@ -660,12 +742,46 @@ def clinician_assessment_suggestion(
 ):
     require_role(authorization, {"clinician", "admin"})
     assessment = services.get_clinical_assessment(assessment_id)
+    quality = assessment.get("intake_quality") or {}
+    missing = quality.get("missing_information") or []
+
+    # The current experimental baseline requires age for its rule calculations.
+    # Do not pass an incomplete record into it or silently impute an age.
+    if "age_years" in missing:
+        return {
+            "available": True,
+            "triage_level": None,
+            "department": None,
+            "red_flag_codes": [],
+            "confidence": None,
+            "department_confidence": None,
+            "model_version": None,
+            "prediction_source": "abstained_before_model",
+            "reason_codes": ["MISSING_REQUIRED_AGE"],
+            "safety_triggers": [],
+            "abstained": True,
+            "abstention_reason": "Age is missing; the experimental baseline cannot safely evaluate this record.",
+            "missing_information": missing,
+            "message": "Insufficient information. Obtain and verify the missing information; clinician assessment is required."
+        }
+
     try:
         from ml.triage_predict import suggest_triage
-        return suggest_triage(assessment["intake"])
+        suggestion = suggest_triage(assessment["intake"])
+        suggestion["missing_information"] = missing
+        suggestion["intake_complete"] = quality.get("complete", False)
+        suggestion["clinical_validation"] = (
+            "Synthetic-data decision support only; not clinically validated. "
+            "Model probability is not clinical certainty."
+        )
+        return suggestion
     except (FileNotFoundError, ModuleNotFoundError) as exc:
         return {
             "available": False,
+            "prediction_source": "model_unavailable",
+            "abstained": True,
+            "abstention_reason": "The experimental model artifact is unavailable.",
+            "missing_information": missing,
             "message": str(exc)
         }
 

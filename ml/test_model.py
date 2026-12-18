@@ -1,4 +1,4 @@
-from predict import predict_wait
+from ml.predict import predict_wait
 
 
 def test_wait_model_predicts_nonnegative_minutes():
