@@ -649,7 +649,7 @@ def clinician_assessment_suggestion(
     try:
         from ml.triage_predict import suggest_triage
         return suggest_triage(assessment["intake"])
-    except FileNotFoundError as exc:
+    except (FileNotFoundError, ModuleNotFoundError) as exc:
         return {
             "available": False,
             "message": str(exc)
