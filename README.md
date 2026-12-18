@@ -1,0 +1,91 @@
+# QueueSense
+
+QueueSense is a prototype for managing outpatient queues and recording structured patient intake. It combines queue operations, patient-facing token tracking, clinician review, and an auditable assessment workflow.
+
+> **Clinical safety:** This hackathon prototype is not a medical device and must not be used to diagnose patients or independently determine emergency priority. Use synthetic demonstration data only. Qualified clinical staff must assess patients and follow the hospital's emergency escalation protocol. Do not delay emergency care for registration, OCR, model output, or queue processing.
+
+## Current workflow
+
+1. **Venue selection** — choose an open clinic or service venue.
+2. **Patient registration** — create a token and a one-time access key. The backend stores only a hash of the access key.
+3. **Patient tracking** — the patient can view queue position, estimated wait, messages, confirm presence, or cancel their token.
+4. **Clinical intake** — structured complaint, symptoms, history, medication, allergies, age, and optional observations are stored against the token.
+5. **Clinician review** — an authenticated clinician reviews the intake and records the priority level, department, red flags, and notes.
+6. **Queue prioritisation** — clinician-reviewed levels 1–5 influence the waiting order (level 1 first), followed by the existing priority flag and token number. Pending/unreviewed intakes are not assigned a clinical level.
+7. **Service completion** — staff call the next patient and mark service complete. Assessment changes are recorded in an audit trail.
+
+## Architecture
+
+- **Frontend:** React, TypeScript, Vite (web/frontend)
+- **API:** FastAPI (backend)
+- **Persistence:** SQLite with WAL mode (backend/queue.db by default)
+- **Authentication:** signed role sessions for staff/admin/clinician and per-token customer access keys
+- **ML assets:** ml/ contains an offline LightGBM wait-time experiment trained on synthetic simulated data. It is not a clinical triage model and is not currently connected to the live clinical workflow.
+
+## Run locally (Windows PowerShell)
+
+Open two terminals from the repository root.
+
+### 1. Configure environment
+
+Copy .env.example to .env and replace every placeholder with private values. Keep .env out of Git.
+
+### 2. Backend
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r backend\requirements.txt
+$env:PYTHONPATH="$PWD\backend"
+python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+API health: http://127.0.0.1:8000/health
+API documentation: http://127.0.0.1:8000/docs
+
+### 3. Frontend
+
+```powershell
+cd web\frontend
+npm ci
+npm run dev
+```
+
+Open the Vite URL printed in the terminal (normally http://127.0.0.1:5173).
+
+### 4. Production frontend build
+
+```powershell
+cd web\frontend
+npm ci
+npm run build
+```
+
+The backend serves web/frontend/dist when that build directory exists.
+
+## Test
+
+From the repository root:
+
+```powershell
+$env:PYTHONPATH="$PWD\backend"
+pip install pytest
+pytest backend\test_flow.py -q
+cd web\frontend
+npm ci
+npm run build
+```
+
+GitHub Actions runs the backend workflow tests and frontend TypeScript/Vite production build on pushes and pull requests.
+
+## Required environment variables
+
+See .env.example. Staff, admin, and clinician passwords must be configured before those roles can sign in. QS_AUTH_SECRET must be a random value with at least 32 characters.
+
+## Important limitations
+
+- The clinician assigns triage level manually; no automated triage model is connected.
+- The LightGBM wait-time model was trained on synthetic simulation data. Its output must not be represented as a validated real-world hospital estimate.
+- Slip OCR/document extraction is not yet part of the deployed workflow.
+- The current shared-password role login is a prototype. Production requires individual accounts, secure password storage/identity provider integration, role governance, HTTPS, rate limiting at the edge, backups, monitoring, retention controls, and privacy/security review.
+- Validate queue rules and clinical workflows with hospital staff before any real-world deployment.
