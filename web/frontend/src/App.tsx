@@ -589,7 +589,7 @@ function ClinicianPage({token,setToken}:{token:string;setToken:(s:string)=>void}
 
 
 type CapacitySnapshot = {
-  venue_name: string; waiting: number; serving: number; configured_counters: number;
+  venue_name: string; waiting: number; serving: number; configured_counters: number; busy_counters_estimate: number;
   counter_utilization_pct: number; average_service_min: number; service_sample_count: number;
   departments: Array<{ department: string; waiting: number; serving: number; estimated_wait_min: number; wait_range_min: number[]; sample_count: number; estimate_basis: string; confidence: string }>;
   alerts: Array<{ level: string; code: string; message: string }>;
