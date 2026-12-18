@@ -15,6 +15,16 @@ This runbook is for a controlled hackathon demonstration using synthetic records
 5. If demonstrating voice transcription, use a supported browser and grant microphone permission. Keep typed input as the fallback.
 6. Use synthetic patient names and measurements only.
 
+7. The Docker build trains both synthetic ML artifacts automatically. If running the backend directly on Windows, use Python 3.11 for the ML dependencies and train from the repository root:
+
+```powershell
+pip install -r ml\requirements.txt
+python -m ml.train
+python -m ml.triage_train
+```
+
+If local ML training is unavailable, use the Docker demo or present the explicit model-unavailable/abstention state; do not substitute fabricated predictions.
+
 ## Local startup
 
 ### Terminal 1 — backend

@@ -102,7 +102,6 @@ pip install -r backend\requirements-dev.txt
 pytest backend\test_flow.py -q
 pip install -r ml\requirements.txt
 $env:PYTHONPATH="$PWD\ml"
-python -m ml.triage_train
 python -m ml.train
 python -m ml.triage_train
 pytest ml\test_model.py ml\test_triage_model.py -q
