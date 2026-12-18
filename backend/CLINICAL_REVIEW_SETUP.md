@@ -29,7 +29,8 @@ Restart FastAPI after changing the environment.
 7. Open Clinician Review and sign in with QS_CLINICIAN_PASSWORD.
 8. The worklist can show an AI-assisted suggestion for triage level, department and red flags. The model uses text and structured features plus the repository's hard-coded escalation rules. It can abstain when information is insufficient or confidence is low.
 9. A qualified clinician independently verifies the patient, chooses the final level, department and red flags, and saves the review. The submitted model suggestion and the clinician's final decision are recorded in the audit details.
-10. The live queue orders waiting patients by clinician-reviewed triage level (1 first), then the existing priority flag, then token number. Pending/unreviewed intakes are not assigned a clinical level.
+10. Pending reviews are surfaced at the top of the staff queue. Call Next is paused while any waiting patient has a pending clinical assessment, preventing an unreviewed intake from being silently treated as low priority.
+11. Once pending reviews are completed, the live queue orders waiting patients by clinician-reviewed triage level (1 first), then the existing priority flag, then token number. Patients without a clinical intake retain the normal queue order.
 
 ## OCR requirements
 
