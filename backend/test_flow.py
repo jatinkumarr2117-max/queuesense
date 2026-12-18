@@ -499,3 +499,62 @@ def test_clinician_must_explain_override_of_concrete_model_suggestion(database):
     audit = services.clinical_assessment_audit(intake["assessment_id"])
     assert audit[-1]["details"]["model_suggestion"] == suggestion
     assert audit[-1]["details"]["override_reason"] == "Clinical reassessment supports level 4"
+
+
+def test_structured_slip_extraction_returns_unverified_source_grounded_candidates():
+    from document_extraction import extract_structured_fields
+
+    result = extract_structured_fields(
+        "Chief complaint: Fever\nAge: 34 years\nBP: 120/80 mmHg\n"
+        "Pulse: 88 bpm\nTemperature: 37.2 C\nSpO2: 98%\n"
+        "Medications: Paracetamol"
+    )
+    fields = result["fields"]
+    assert fields["chief_complaint"]["value"] == "Fever"
+    assert fields["age_years"]["value"] == 34
+    assert fields["blood_pressure"]["value"] == {
+        "systolic": 120, "diastolic": 80
+    }
+    assert fields["pulse_bpm"]["value"] == 88
+    assert fields["temperature_c"]["value"] == 37.2
+    assert fields["spo2_pct"]["value"] == 98
+    assert fields["medications"]["value"] == "Paracetamol"
+    assert all(
+        item is None or item["verified"] is False
+        for item in fields.values()
+    )
+    assert "triage_level" in result["not_extracted"]
+    assert result["all_candidates_unverified"] is True
+
+
+def test_structured_slip_extraction_does_not_guess_missing_fields():
+    from document_extraction import extract_structured_fields
+
+    result = extract_structured_fields("Patient attended outpatient department.")
+    assert all(value is None for value in result["fields"].values())
+    assert result["all_candidates_unverified"] is True
+
+
+def test_batch_assessment_overview_is_bounded_and_makes_no_clinical_decisions(database):
+    patient = register("Batch Patient", "9990001091")
+    intake = services.create_clinical_intake(
+        patient["token_id"],
+        {"chief_complaint": "Synthetic batch test", "vital_signs": {}},
+    )
+    result = services.batch_assessment_overview([intake["assessment_id"]])
+    assert result["count"] == 1
+    assert result["items"][0]["available"] is True
+    assert result["items"][0]["patient_name"] == "Batch Patient"
+    assert result["items"][0]["intake_complete"] is False
+    assert result["items"][0]["requires_individual_clinician_review"] is True
+    assert result["clinical_decisions_made"] is False
+
+    with pytest.raises(Exception) as duplicate:
+        services.batch_assessment_overview([
+            intake["assessment_id"], intake["assessment_id"]
+        ])
+    assert getattr(duplicate.value, "status_code", None) == 400
+
+    with pytest.raises(Exception) as oversized:
+        services.batch_assessment_overview(list(range(51)))
+    assert getattr(oversized.value, "status_code", None) == 400
