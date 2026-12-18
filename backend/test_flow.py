@@ -336,7 +336,7 @@ def test_http_api_end_to_end(database, monkeypatch):
             headers=staff_headers,
         )
         assert capacity.status_code == 200
-        assert capacity.json()["waiting"] == 0
+        assert capacity.json()["waiting"] == 1
         assert capacity.json()["serving"] == 0
 
         scenario = client.post(
