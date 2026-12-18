@@ -1759,3 +1759,10 @@ button, .nav-item, .patient-session { -webkit-tap-highlight-color: transparent; 
   .app-shell::before { animation: none; }
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+
+/* Clear connectivity state when the API cannot be reached. */
+.system-status .status-dot.offline {
+  background: #b4534b;
+  box-shadow: 0 0 0 4px rgba(180, 83, 75, .10);
+}
