@@ -1,53 +1,247 @@
-# QueueSense
+# QueueSense AI
 
-QueueSense is a prototype for managing outpatient queues and recording structured patient intake. It combines queue operations, patient-facing token tracking, clinician review, and an auditable assessment workflow.
+**QueueSense AI** is a prototype outpatient-department (OPD) queue coordination and clinical-intake platform. It combines digital patient tokens, queue tracking, structured intake, clinician-reviewed triage workflows, timestamped observations, operational capacity insights, and experimental machine-learning assistance.
 
-> **Clinical safety:** This hackathon prototype is not a medical device and must not be used to diagnose patients or independently determine emergency priority. Use synthetic demonstration data only. Qualified clinical staff must assess patients and follow the hospital's emergency escalation protocol. Do not delay emergency care for registration, OCR, model output, or queue processing.
+> [!CAUTION]
+> **Clinical safety notice:** QueueSense is an academic/hackathon prototype, not a medical device or a clinically validated decision-support system. It must not be used to diagnose patients, autonomously triage real patients, determine emergency priority, or replace qualified clinical judgement. The machine-learning models use synthetic data. Use synthetic demonstration records only. A qualified clinician must independently assess each patient and record the final clinical review. Never delay emergency care for registration, OCR, model output, or queue processing.
 
-## Current workflow
+---
 
-1. **Venue selection** — Government Hospital, Hyderabad is the active registration venue. Legacy venue records are retained in SQLite for historical references but are not offered for new registrations.
-2. **Patient registration** — create a token and a one-time access key. The backend stores only a hash of the access key.
-3. **Patient tracking** — the patient can view queue position, estimated wait, messages, confirm presence, or cancel their token.
-4. **Clinical intake** — structured complaint, symptoms, history, medication, allergies, age, and optional observations are stored against the token. Supported browsers can transcribe spoken symptoms into an editable field; staff must verify the transcript.
-5. **Clinician review and reassessment** — an authenticated clinician reviews the intake and records the priority level, department, red flags, and notes. A later reassessment of an active patient can update the clinician-confirmed priority/department with a mandatory reason and audit event.
-6. **Queue prioritisation** — clinician-reviewed levels 1–5 influence the waiting order (level 1 first), followed by the existing priority flag and token number. Pending/unreviewed intakes are surfaced at the top of the staff queue, are not assigned a clinical level, and temporarily pause Call Next until a clinician reviews them.
-7. **Observation watch** — staff can append time-stamped observations and raise a reasoned manual concern for clinician acknowledgement. QueueSense does not autonomously interpret measurements or predict deterioration.
-8. **Service completion** — staff call the next patient and mark service complete. Assessment changes are recorded in an audit trail.
+## Table of contents
 
-## Architecture
+- [Project objectives](#project-objectives)
+- [Implemented functionality](#implemented-functionality)
+- [System architecture](#system-architecture)
+- [Technology stack](#technology-stack)
+- [Repository layout](#repository-layout)
+- [Requirements](#requirements)
+- [Local installation](#local-installation)
+- [Environment configuration](#environment-configuration)
+- [Running the application](#running-the-application)
+- [Machine-learning components](#machine-learning-components)
+- [Optional wait-time prediction API](#optional-wait-time-prediction-api)
+- [Docker deployment](#docker-deployment)
+- [API documentation and health check](#api-documentation-and-health-check)
+- [Testing and continuous integration](#testing-and-continuous-integration)
+- [Database and generated files](#database-and-generated-files)
+- [Security, privacy, and limitations](#security-privacy-and-limitations)
+- [Deployment notes](#deployment-notes)
 
-- **Frontend:** React, TypeScript, Vite (web/frontend)
-- **API:** FastAPI (backend)
-- **Persistence:** SQLite with WAL mode (backend/queue.db by default)
-- **Authentication:** signed role sessions for staff/admin/clinician and per-token customer access keys
-- **Clinical-assist ML:** the H1 triage suggestion pipeline is trained on synthetic data and is available to clinicians for review when its model artifact exists. It can abstain and never commits queue priority.
-- **Wait-time ML:** the LightGBM queue model is available in Capacity Intelligence as an optional experimental estimate; it is trained on synthetic simulations and is not a validated hospital ETA or clinical-priority input.
+## Project objectives
 
-## Run locally (Windows PowerShell)
+- Digitise OPD patient registration and token generation.
+- Give patients a way to check their token and queue status.
+- Help staff coordinate waiting queues and service completion.
+- Capture structured clinical intake for clinician review.
+- Keep clinician decisions, reassessments, and operational actions auditable.
+- Provide visibility into workload, capacity, and illustrative queue scenarios.
+- Explore machine-learning assistance without allowing a model to make clinical decisions.
 
-Open two terminals from the repository root.
+## Implemented functionality
 
-### 1. Configure environment
+### Patient registration and tracking
 
-Copy .env.example to .env and replace every placeholder with private values. Keep .env out of Git.
+- Patient registration creates a queue token and a one-time access key.
+- The backend stores a hash of the access key rather than the raw key.
+- Patients can view their token status, queue position, estimated wait, and messages.
+- Patients can confirm their presence or cancel their token.
+- The active registration venue is **Government Hospital, Hyderabad**. Legacy venue records are retained for historical references and are not offered for new registrations.
 
-### 2. Backend
+### Staff and queue operations
+
+- Role-protected staff and administrator access.
+- Staff queue view and call-next workflow.
+- Department-filtered call-next operation.
+- Mark a token's service as complete.
+- Update venue status, notice, and delay.
+- Pending or unreviewed clinical intakes are surfaced for review and temporarily pause Call Next.
+
+### Structured clinical intake and clinician review
+
+- Structured capture of chief complaint, symptoms, symptom duration, medical history, medications, allergies, age, sex, pregnancy status, arrival mode, and optional vital signs.
+- Browser-supported speech transcription can help enter symptoms; staff must verify the editable transcript.
+- PDF, PNG, and JPEG slip extraction is supported within configured file limits. OCR output is a draft and must be checked against the original document.
+- Authenticated clinicians record the reviewed priority level, department, red flags, and notes.
+- A clinician can reassess an active patient. Reassessment requires a reason and creates an audit event.
+- The ML suggestion is advisory only. It does not write a clinical decision or change queue priority.
+
+### Observation Watch
+
+- Staff can append timestamped observations and notes.
+- Staff can record a manual concern for clinician acknowledgement.
+- QueueSense does **not** autonomously interpret vital signs or predict patient deterioration.
+
+### Queue prioritisation
+
+- Clinician-reviewed priority levels 1–5 influence waiting order, with level 1 first.
+- Existing priority flags and token number are used as subsequent ordering factors.
+- An unreviewed intake is not assigned a clinical priority by the system; it is surfaced for clinician review.
+
+### Capacity Intelligence
+
+- Aggregate waiting and serving workload, configured counter count, and estimated counter utilisation.
+- Department workload summaries and operational wait ranges.
+- Recent completed service durations are used when enough samples are available; otherwise the configured venue average is used.
+- Low sample counts are labelled as low confidence.
+- Congestion indicators highlight conditions such as all counters being busy, high waiting workload per counter, or a recorded venue delay.
+- A read-only scenario calculator explores changes in time horizon, counters, service duration, arrival rate, demand surge, and break time.
+- Scenario calculations do not create tokens or modify live venue settings.
+
+### Experimental machine learning
+
+- Synthetic-data H1 triage suggestion pipeline with abstention behaviour.
+- Optional LightGBM wait-time prediction component trained on synthetic queue simulations.
+- Wait-time predictions are operational experiments only. They do not determine clinical priority or change queue order.
+
+## System architecture
+
+```text
+                  ┌──────────────────────────────┐
+                  │   React + TypeScript + Vite  │
+                  │          Frontend            │
+                  └──────────────┬───────────────┘
+                                 │ HTTP / JSON
+                                 ▼
+                  ┌──────────────────────────────┐
+                  │       FastAPI Backend        │
+                  │ Auth · Tokens · Queue        │
+                  │ Intake · Review · Audit      │
+                  │ Observations · Capacity      │
+                  └──────────────┬───────────────┘
+                                 │
+                                 ▼
+                  ┌──────────────────────────────┐
+                  │          SQLite              │
+                  │ Queue · Intake · Audit       │
+                  │ Observations · Messages      │
+                  └──────────────────────────────┘
+
+        Synthetic ML training / inference components
+        - H1 clinician-assist triage suggestion model
+        - Optional LightGBM wait-time prediction API
+```
+
+The main FastAPI application can serve the production-built frontend from `web/frontend/dist` when that directory exists. The optional wait-time prediction API is a separate process.
+
+## Technology stack
+
+| Layer | Technologies |
+|---|---|
+| Frontend | React, TypeScript, Vite |
+| API | Python, FastAPI, Uvicorn |
+| Database | SQLite with WAL mode |
+| Validation | Pydantic |
+| Document extraction | PyMuPDF, Pillow, pytesseract, Tesseract OCR |
+| Triage ML | scikit-learn, NumPy, pandas, joblib |
+| Wait-time ML | LightGBM, scikit-learn, NumPy, pandas |
+| Frontend HTTP client | Axios |
+| Containerisation | Docker, Docker Compose |
+| CI | GitHub Actions, pytest, npm audit, TypeScript/Vite build |
+
+## Repository layout
+
+```text
+queuesense/
+├── .github/
+│   └── workflows/
+│       └── ci.yml
+├── backend/
+│   ├── main.py
+│   ├── db.py
+│   ├── requirements.txt
+│   ├── requirements-dev.txt
+│   └── test_flow.py
+├── ml/
+│   ├── train.py
+│   ├── triage_train.py
+│   ├── ml_api.py
+│   ├── requirements.txt
+│   ├── requirements-triage.txt
+│   ├── test_model.py
+│   └── test_triage_model.py
+├── web/
+│   ├── frontend/
+│   │   ├── package.json
+│   │   ├── package-lock.json
+│   │   └── src/
+│   ├── baseline/
+│   └── data/
+├── .env.example
+├── .gitignore
+├── Dockerfile
+├── compose.yaml
+└── render.yaml
+```
+
+## Requirements
+
+For local development:
+
+- Windows 10/11, macOS, or Linux.
+- Python 3.11.
+- Node.js 22 and npm.
+- Git.
+- Optional: Docker Desktop with Docker Compose.
+- Optional for scanned-document OCR: Tesseract OCR and the required language data files.
+
+## Local installation
+
+Clone the repository and enter its directory:
+
+```powershell
+git clone https://github.com/jatinkumarr2117-max/queuesense.git
+cd queuesense
+```
+
+### 1. Create and activate the Python environment
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
+```
+
+If PowerShell blocks activation for the current terminal session, run:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+```
+
+### 2. Install backend dependencies
+
+```powershell
+python -m pip install --upgrade pip
 pip install -r backend\requirements.txt
-$env:PYTHONPATH="$PWD\backend"
+```
+
+### 3. Configure environment variables
+
+Copy the example file:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Open `.env` and replace every placeholder with private values. Do not commit this file.
+
+### 4. Start the backend
+
+From the repository root:
+
+```powershell
+$env:PYTHONPATH = "$PWD\backend"
 python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-API health: http://127.0.0.1:8000/health
-API documentation: http://127.0.0.1:8000/docs
+The API will be available at:
 
-For scanned slip images/PDFs, install the Tesseract OCR executable on Windows and add its install directory to PATH before starting the backend. For Hindi slips, install the Hindi traineddata pack and set QS_TESSERACT_LANG=eng+hin in .env. Text-based PDFs do not require Tesseract.
+- Application/API: http://127.0.0.1:8000
+- Health check: http://127.0.0.1:8000/health
+- Interactive API documentation: http://127.0.0.1:8000/docs
 
-### 3. Frontend
+### 5. Install and start the frontend
+
+Open a second terminal at the repository root:
 
 ```powershell
 cd web\frontend
@@ -55,9 +249,36 @@ npm ci
 npm run dev
 ```
 
-Open the Vite URL printed in the terminal (normally http://127.0.0.1:5173).
+Open the local URL printed by Vite (normally http://127.0.0.1:5173).
 
-### 4. Production frontend build
+The Vite development server is configured for local backend proxying. For a deployed frontend, configure the frontend API base URL to point to the deployed backend and allow the frontend origin through the backend CORS setting.
+
+## Environment configuration
+
+The root `.env.example` documents the supported settings.
+
+| Variable | Required | Description |
+|---|---:|---|
+| `QS_AUTH_SECRET` | Yes for authenticated sessions | Private signing secret; use a random value of at least 32 characters. |
+| `QS_STAFF_PASSWORD` | Yes for staff login | Shared staff demonstration password. |
+| `QS_ADMIN_PASSWORD` | Yes for admin login | Shared administrator demonstration password. |
+| `QS_CLINICIAN_PASSWORD` | Yes for clinician login | Shared clinician demonstration password. |
+| `QS_CORS_ORIGINS` | Deployment-specific | Comma-separated list of permitted browser origins. |
+| `QS_DB` | No | SQLite database path. Defaults to `backend/queue.db`. |
+| `QS_TESSERACT_LANG` | No | Tesseract language selection; defaults to `eng`. For example, `eng+hin` requires the Hindi traineddata pack. |
+
+Use different strong passwords for each role. Never put secrets in frontend environment variables or commit them to source control.
+
+## Running the application
+
+For the standard local workflow, keep the backend and frontend terminals running:
+
+1. Start FastAPI from the repository root with `PYTHONPATH=backend`.
+2. Start Vite from `web/frontend`.
+3. Open the Vite local URL in a browser.
+4. Use synthetic demonstration data and the configured role passwords.
+
+To build the frontend for serving through FastAPI:
 
 ```powershell
 cd web\frontend
@@ -65,111 +286,179 @@ npm ci
 npm run build
 ```
 
-The backend serves web/frontend/dist when that build directory exists.
+The generated `web/frontend/dist` directory is ignored by Git. When it exists, the backend can serve the built frontend.
 
-## Container demo deployment
+## Machine-learning components
 
-The repository includes a multi-stage Docker build. It builds the React frontend, installs the FastAPI backend and synthetic triage dependencies, trains the synthetic H1 clinician-assist model into the image, and serves the built frontend from FastAPI.
+### H1 clinician-assist triage suggestion model
 
-### Run with Docker Compose
+The H1 pipeline is trained using the repository's synthetic dataset and combines text and structured intake features with hard-coded escalation rules. It can abstain when information is insufficient or confidence is low. Its output is shown to authenticated clinicians for consideration; it does not independently assign priority, diagnose, or modify the queue.
 
-1. Copy .env.example to .env.
-2. Replace every placeholder with private values. Use a unique random QS_AUTH_SECRET of at least 32 characters and different passwords for staff, admin and clinician roles.
-3. Run from the repository root:
+Train it from the repository root:
 
 ```powershell
-docker compose up --build -d
-docker compose logs -f app
-```
-
-Open http://localhost:8000. The API health check is http://localhost:8000/health and API documentation is http://localhost:8000/docs.
-
-The named Docker volume queuesense_data stores the SQLite database at /data/queue.db across container restarts. Do not delete this volume if you need to preserve demo records. The container includes English Tesseract OCR; install additional language packs separately if required.
-
-### Deploy from the repository
-
-A render.yaml Blueprint is included for a single-instance demonstration deployment with a persistent disk. Connect the GitHub repository in Render and deploy the Blueprint. Set the staff, admin and clinician passwords when prompted. The auth secret is generated by the Blueprint.
-
-This configuration is for a controlled hackathon demonstration only. It uses a single SQLite-backed instance. Do not scale it horizontally or use real patient information. A real hospital deployment requires a managed database, individual staff identities, security/privacy review, clinical governance, verified backups and restore procedures, monitoring, and validation by qualified hospital staff.
-
-## Test
-
-From the repository root:
-
-```powershell
-$env:PYTHONPATH="$PWD\backend"
-pip install -r backend\requirements-dev.txt
-pytest backend\test_flow.py -q
-pip install -r ml\requirements.txt
-$env:PYTHONPATH="$PWD\ml"
-python -m ml.train
+pip install -r ml\requirements-triage.txt
 python -m ml.triage_train
-pytest ml\test_model.py ml\test_triage_model.py -q
-cd web\frontend
-npm ci
-npm run build
 ```
 
-GitHub Actions runs backend API/workflow tests, ML wait-time and synthetic triage tests, the npm security audit, and the frontend TypeScript/Vite production build on pushes and pull requests.
+The generated model artifact is `ml/triage_model.joblib` and is intentionally excluded from Git.
 
-## Synthetic clinician-assist triage model
+### Optional wait-time model
 
-The H1 triage assistant is a machine-learning suggestion pipeline trained only on the synthetic hackathon dataset. It combines text and structured intake features with the repository's hard-coded escalation rules. It can abstain when the input is insufficient or model confidence is low. Its suggestions are shown only to authenticated clinicians and do not change queue priority until a clinician records the review.
+The separate LightGBM component is trained on synthetic queue simulations. It is an experimental operational estimate, not a validated hospital ETA, appointment promise, or clinical-priority signal.
 
 Train the model from the repository root:
 
 ```powershell
 pip install -r ml\requirements.txt
-python -m ml.triage_train
+python -m ml.train
 ```
 
-This generates ml/triage_model.joblib. The clinician review screen uses that artifact when present. The model is not clinically validated and must never be used for real patient care.
+Generated model artifacts are excluded from Git and can be recreated using the training scripts.
 
-## Optional ML wait-time API
+## Optional wait-time prediction API
 
-The repository includes a LightGBM wait-time model under ml/. Capacity Intelligence can display its optional experimental estimate when the model and dependencies are available. It is trained on synthetic queue simulations and is not a clinical triage model or a validated hospital ETA. The estimate never changes queue order or clinical priority.
+The optional prediction API runs separately from the main FastAPI backend.
 
-Run it in a separate terminal:
+From the repository root:
 
 ```powershell
-cd ml
-pip install -r requirements.txt
-python -m uvicorn ml_api:app --host 127.0.0.1 --port 8001 --reload
+pip install -r ml\requirements.txt
+$env:PYTHONPATH = "$PWD\ml"
+python -m uvicorn ml_api:app --app-dir ml --host 127.0.0.1 --port 8001 --reload
 ```
 
-Open http://127.0.0.1:8001/docs to test the prediction endpoint. The API expects hour, weekday, queue length, counter count, priority share, and recent service time.
+Interactive API documentation, when the service is running:
 
-## Required environment variables
+http://127.0.0.1:8001/docs
 
-See .env.example. Staff, admin, and clinician passwords must be configured before those roles can sign in. QS_AUTH_SECRET must be a random value with at least 32 characters.
+This service is optional. The main QueueSense application does not require it for the core registration, queue, intake, and clinician-review workflow.
 
-## Operational resilience added for the hackathon build
+## Docker deployment
 
-- Frontend polling is scheduled after each request completes, preventing overlapping refreshes; background polling pauses while the browser tab is hidden and refreshes when it becomes visible again.
-- API errors distinguish unreachable servers, timeouts, expired sessions, permission failures, and server-side failures so operators know when to refresh or sign in again.
-- The API health endpoint verifies a live SQLite query and returns a service-unavailable response when the database cannot be reached.
-- Login attempt tracking is synchronized within the process and prunes stale entries to avoid unbounded growth during long demos.
-- Baseline browser security headers are applied to API and served frontend responses.
-- CI runs read-only checks; it does not push lockfile changes back into a pull request branch.
+The root Dockerfile builds the frontend, installs the backend and triage dependencies, trains the synthetic ML artifacts into the image, and starts the FastAPI application. The container uses `/data/queue.db` for SQLite storage.
 
-## Important limitations
+### Run with Docker Compose
 
-- The optional synthetic triage assistant can provide a suggestion when its model artifact is present. It never assigns priority, diagnoses, or changes the queue by itself; a qualified clinician must independently assess and record the final review.
-- The LightGBM wait-time model was trained on synthetic simulation data. Its output must not be represented as a validated real-world hospital estimate.
-- Patient slip extraction accepts PDF, PNG and JPEG files in memory (5 MB / 5-page limit); compatible mobile browsers can open the rear camera directly from the slip input. Text-based PDFs work directly; scanned PDFs and images require the Tesseract OCR executable. OCR output is an editable draft and must be checked against the original. Uploaded files are not persisted.
-- Staff, admin, and clinician authentication currently uses configured shared passwords and signed eight-hour role sessions. This is suitable only for a controlled demonstration. Production requires individual accounts, securely hashed credentials, identity-provider integration, role governance, HTTPS, distributed/edge rate limiting, managed backups, monitoring, retention controls, and privacy/security review.
-- Login throttling in this prototype is process-local. It protects a single demo process but is not a substitute for a shared rate-limit store or reverse-proxy controls in a multi-worker deployment.
-- The API readiness endpoint checks that SQLite can execute a query. It does not replace monitoring, backup verification, or disaster-recovery testing.
-- Validate queue rules and clinical workflows with hospital staff before any real-world deployment.
+1. Create the environment file:
 
-## Phase 4 — Operational capacity intelligence
+```powershell
+Copy-Item .env.example .env
+```
 
-The Capacity Intelligence workspace adds staff/admin-protected operational analytics:
+2. Replace all example secrets and passwords in `.env`.
+3. Start the application from the repository root:
 
-- Aggregate waiting and serving workload, configured counter count, and estimated counter utilisation.
-- Department workload summaries and operational wait ranges. The estimate uses recent completed service durations only when at least three usable samples exist; otherwise it falls back to the venue's configured average service time. Fewer than ten samples are labelled low confidence.
-- Simple congestion indicators for all counters busy, high waiting workload per counter, and a recorded venue delay.
-- A digital-twin scenario calculator for horizon, counter count, service duration, arrival rate, demand surge and break time. It is a read-only fluid-queue calculation and never creates tokens or updates live venue settings.
+```powershell
+docker compose up --build -d
+```
 
-The backend test suite covers the protected capacity API and verifies that scenario requests leave live queue counts unchanged. The wait estimate is an operational planning range, not an appointment promise. It does not incorporate clinical priority, acuity, patient-level predictions, or department-specific staffing allocation. The scenario lab assumes evenly distributed arrivals and constant service time; it is illustrative rather than a validated forecast. Staff must use hospital procedures and judgement when making staffing or operational decisions. No automated capacity output changes clinical triage or queue priority.
-- Validate queue rules and clinical workflows with hospital staff before any real-world deployment.
+4. Follow the logs:
+
+```powershell
+docker compose logs -f app
+```
+
+5. Open:
+
+- Application: http://localhost:8000
+- Health: http://localhost:8000/health
+- API documentation: http://localhost:8000/docs
+
+### Database persistence in Docker
+
+Compose mounts the named volume `queuesense_data` at `/data`. The database is stored at `/data/queue.db` inside the container and survives ordinary container restarts and image rebuilds as long as the volume is retained.
+
+**Do not run `docker compose down -v` if you need to preserve the database.** The `-v` option removes the named volume.
+
+## API documentation and health check
+
+When the backend is running:
+
+- `GET /health` checks whether SQLite can execute a query.
+- `/docs` provides FastAPI's interactive Swagger UI.
+- `/redoc` provides the alternative ReDoc API documentation.
+
+The health endpoint reports the service and database connection status. It is not a substitute for backups, monitoring, or disaster-recovery testing.
+
+## Testing and continuous integration
+
+### Backend tests
+
+From the repository root:
+
+```powershell
+pip install -r backend\requirements-dev.txt
+$env:PYTHONPATH = "$PWD\backend"
+pytest backend\test_flow.py -q
+```
+
+### ML tests
+
+From the repository root:
+
+```powershell
+pip install -r ml\requirements.txt
+$env:PYTHONPATH = "$PWD\ml"
+python -m ml.train
+python -m ml.triage_train
+pytest ml\test_model.py ml\test_triage_model.py -q
+```
+
+### Frontend checks
+
+```powershell
+cd web\frontend
+npm ci
+npm audit --audit-level=high
+npm run build
+```
+
+### GitHub Actions
+
+The workflow at `.github/workflows/ci.yml` runs on pushes and pull requests. It includes:
+
+- Backend workflow tests.
+- Frontend dependency installation, npm security audit, and production build.
+- Wait-time and triage model training and tests.
+- Docker image build.
+
+A successful local test run does not automatically deploy the application.
+
+## Database and generated files
+
+- Local development defaults to `backend/queue.db`.
+- Docker Compose uses the persistent named volume `queuesense_data` and stores the database at `/data/queue.db`.
+- SQLite database files and their WAL/SHM sidecars are excluded from Git.
+- Model artifacts and frontend build output are generated locally or during the container build and are excluded from Git.
+- Back up the SQLite database before changing hosting providers, changing database configuration, or performing a migration.
+- Never commit a real database containing personal or patient information.
+
+## Security, privacy, and limitations
+
+- Use synthetic demonstration data only. Do not upload real patient slips or enter identifiable patient information into this prototype.
+- Role authentication currently uses configured shared passwords and signed eight-hour role sessions. It is suitable only for a controlled demonstration, not a production hospital identity system.
+- Login throttling is process-local and is not a distributed rate limiter.
+- Configure HTTPS and exact CORS origins when deploying.
+- Uploaded slip files are processed in memory and are not persisted by the application. OCR output is an editable draft that must be checked against the original.
+- Scanned PDFs and images require the Tesseract executable. The container installs English Tesseract OCR; additional language packs must be installed separately.
+- The SQLite health check confirms database query availability; it does not verify backups or disaster recovery.
+- The current SQLite deployment is intended for a single application instance. Do not horizontally scale multiple instances sharing independent local SQLite files.
+- Before any real-world use, the system would require clinical validation, hospital governance, individual staff accounts, secure credential storage, privacy and security assessment, managed database infrastructure, verified backups, monitoring, access controls, and formal operational approval.
+
+## Deployment notes
+
+The repository includes a `render.yaml` Blueprint for a Docker-based demonstration service with a persistent disk mounted at `/data`. The checked-in Blueprint currently selects the **Render Starter plan**, which is paid. Review hosting costs and environment settings before creating the service.
+
+For a Vercel frontend deployment:
+
+1. Set the frontend environment variable `VITE_API_BASE_URL` to the deployed backend's base URL.
+2. Set backend `QS_CORS_ORIGINS` to the exact Vercel frontend origin.
+3. Redeploy the frontend after changing its build-time environment variable.
+4. Ensure the backend's SQLite database is stored on persistent storage. Do not rely on an ephemeral server filesystem for database retention.
+
+---
+
+## Project status
+
+QueueSense is an academic prototype intended for demonstration, evaluation, and further development. Its operational queue features and synthetic ML experiments should be evaluated separately. The presence of a working software workflow does not establish clinical validity or readiness for patient care.
