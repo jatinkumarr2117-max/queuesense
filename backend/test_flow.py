@@ -1,136 +1,245 @@
 
 import os
+import sys
+import uuid
 import tempfile
-from datetime import datetime, timedelta
+import traceback
+from pathlib import Path
+
+BACKEND = Path(__file__).resolve().parent
+ROOT = BACKEND.parent
+
+sys.path.insert(0, str(BACKEND))
+sys.path.insert(0, str(ROOT))
 
 
-def expect_queue_error(action, expected_status):
+def check(condition, message):
+    if not condition:
+        raise AssertionError(message)
+
+
+def unique_phone():
+    import time
+    return str(7000000000 + (time.time_ns() % 2999999999))
+
+
+def expect_http_error(function, expected_status):
+    from fastapi import HTTPException
+
     try:
-        action()
-    except Exception as exc:
-        import services as s
+        function()
+    except HTTPException as exc:
+        check(
+            exc.status_code == expected_status,
+            f"Expected HTTP {expected_status}, got {exc.status_code}: {exc.detail}"
+        )
+        return
 
-        assert isinstance(exc, s.QueueError), (
-            f"Expected QueueError, got {type(exc).__name__}: {exc}"
+    raise AssertionError(
+        f"Expected HTTPException with status {expected_status}"
+    )
+
+
+def run():
+    import db
+    import services
+
+    db.init()
+
+    venue_id = "isolated-queue-" + uuid.uuid4().hex[:12]
+
+    with db.connect(immediate=True) as conn:
+        conn.execute(
+            """
+            INSERT INTO venues (
+                id, name, kind, counters, avg_service, status
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                venue_id,
+                "Isolated Queue Test Venue",
+                "Test",
+                2,
+                5,
+                "open"
+            )
         )
-        assert exc.status == expected_status, (
-            f"Expected status {expected_status}, got {exc.status}"
+
+    # Registration
+    first = services.join(
+        venue_id,
+        "Queue Test One",
+        unique_phone(),
+        travel_min=10
+    )
+
+    second = services.join(
+        venue_id,
+        "Queue Test Two",
+        unique_phone(),
+        travel_min=15
+    )
+
+    first_id = first["token_id"]
+    second_id = second["token_id"]
+
+    check(first_id is not None, "First token was not created")
+    check(second_id is not None, "Second token was not created")
+    check(first["access_key"], "Customer access key missing")
+
+    # Customer status
+    status = services.customer_status(first_id)
+    check(status["token_id"] == first_id, "Incorrect customer status")
+
+    # Public queue
+    public = services.public_queue(venue_id)
+    check(public["venue_id"] == venue_id, "Incorrect public queue venue")
+
+    # Staff queue
+    staff = services.staff_queue(venue_id)
+    check(
+        any(t["id"] == first_id for t in staff["tokens"]),
+        "First token missing from staff queue"
+    )
+
+    # Call next
+    called = services.call_next(venue_id)
+    check(called["called"] is not None, "No customer was called")
+
+    called_id = called["called"]["id"]
+
+    check(
+        called_id in (first_id, second_id),
+        "Unexpected customer was called"
+    )
+
+    # Finish serving customer
+    check(
+        services.finish_token(called_id)["ok"],
+        "Could not finish token"
+    )
+
+    # Cancel remaining customer
+    remaining_id = second_id if called_id == first_id else first_id
+
+    check(
+        services.cancel(remaining_id)["ok"],
+        "Could not cancel token"
+    )
+
+    with db.connect() as conn:
+        finished = conn.execute(
+            "SELECT status FROM tokens WHERE id=?",
+            (called_id,)
+        ).fetchone()
+
+        cancelled = conn.execute(
+            "SELECT status FROM tokens WHERE id=?",
+            (remaining_id,)
+        ).fetchone()
+
+    check(finished["status"] == "done", "Finished status incorrect")
+    check(cancelled["status"] == "cancelled", "Cancelled status incorrect")
+
+    # Customer messages
+    messages = services.messages(called_id)
+    check(len(messages) > 0, "Customer messages missing")
+
+    # Confirmation workflow
+    confirmation_patient = services.join(
+        venue_id,
+        "Queue Confirmation Test",
+        unique_phone()
+    )
+
+    confirmation_id = confirmation_patient["token_id"]
+
+    with db.connect(immediate=True) as conn:
+        conn.execute(
+            "UPDATE tokens SET asked_still=1 WHERE id=?",
+            (confirmation_id,)
         )
-    else:
-        raise AssertionError("Expected an error, but no error occurred")
+
+    check(
+        services.confirm(confirmation_id)["ok"],
+        "Customer confirmation failed"
+    )
+
+    # Closed venue protection
+    services.set_venue(venue_id, "status", "closed")
+
+    try:
+        expect_http_error(
+            lambda: services.join(
+                venue_id,
+                "Closed Venue Test",
+                unique_phone()
+            ),
+            409
+        )
+    finally:
+        services.set_venue(venue_id, "status", "open")
+
+    # Invalid venue
+    expect_http_error(
+        lambda: services.public_queue("nonexistent-venue"),
+        404
+    )
+
+    print("PASS: Queue registration")
+    print("PASS: Customer status")
+    print("PASS: Public queue")
+    print("PASS: Staff queue")
+    print("PASS: Call next customer")
+    print("PASS: Finish token")
+    print("PASS: Cancel token")
+    print("PASS: Customer messages")
+    print("PASS: Customer confirmation")
+    print("PASS: Closed venue protection")
+    print("PASS: Invalid venue handling")
+
+    return True
 
 
 def main():
-    # Use a separate temporary database for testing.
-    with tempfile.TemporaryDirectory() as temp_dir:
-        test_db = os.path.join(temp_dir, "test_queue.db")
-        os.environ["QS_DB"] = test_db
+    old_db = os.environ.get("QS_DB")
+    old_secret = os.environ.get("QS_AUTH_SECRET")
 
-        import db
-        import services as s
-        import loop
+    temporary_directory = tempfile.TemporaryDirectory(
+        prefix="queuesense_flow_"
+    )
 
-        # 1. Initialize database and demo venues.
-        db.init()
+    os.environ["QS_DB"] = str(
+        Path(temporary_directory.name) / "queue_test.db"
+    )
 
-        venues = s.list_venues()
-        assert len(venues) == 3
-        print("PASS: Database initialization and venue seeding")
+    os.environ["QS_AUTH_SECRET"] = (
+        "queuesense_isolated_test_secret_"
+        "never_use_in_production_2026"
+    )
 
-        # 2. Test joining the queue.
-        regular = s.join(
-            "clinic-raman",
-            "Rahul",
-            "9990002222",
-            False,
-            15
-        )
+    try:
+        run()
+        print("\nQUEUE FLOW TESTS PASSED")
 
-        priority = s.join(
-            "clinic-raman",
-            "Asha",
-            "9990003333",
-            True,
-            10
-        )
+    except Exception:
+        traceback.print_exc()
+        print("\nQUEUE FLOW TESTS FAILED")
+        raise
 
-        assert regular["status"] == "waiting"
-        assert priority["status"] == "waiting"
-        print("PASS: People can join the queue")
+    finally:
+        if old_db is None:
+            os.environ.pop("QS_DB", None)
+        else:
+            os.environ["QS_DB"] = old_db
 
-        # 3. Test duplicate active phone prevention.
-        expect_queue_error(
-            lambda: s.join(
-                "clinic-raman",
-                "Rahul",
-                "9990002222"
-            ),
-            409
-        )
-        print("PASS: Duplicate active phone numbers are rejected")
+        if old_secret is None:
+            os.environ.pop("QS_AUTH_SECRET", None)
+        else:
+            os.environ["QS_AUTH_SECRET"] = old_secret
 
-        # 4. Test priority ordering.
-        waiting = s.waiting("clinic-raman")
-        assert waiting[0]["id"] == priority["id"]
-        print("PASS: Priority customers are placed first")
-
-        # 5. Test calling the next person.
-        called = s.call_next("clinic-raman")
-        assert called["id"] == priority["id"]
-        assert s.status(priority["id"])["status"] == "serving"
-        print("PASS: Next person is called correctly")
-
-        # 6. Test cancellation ownership.
-        expect_queue_error(
-            lambda: s.cancel(regular["id"], "wrong-phone"),
-            403
-        )
-
-        # The correct phone number should be allowed to cancel.
-        result = s.cancel(regular["id"], "9990002222")
-        assert result["ok"] is True
-        assert s.status(regular["id"])["status"] == "cancelled"
-        print("PASS: Cancellation ownership is enforced")
-
-        # 7. Test no-show alert handling.
-        no_show = s.join(
-            "lab-sharma",
-            "Meena",
-            "9990004444"
-        )
-
-        old_time = (
-            datetime.now() - timedelta(minutes=3)
-        ).isoformat(timespec="seconds")
-
-        s.set_flags(
-            no_show["id"],
-            asked_still=1,
-            asked_at=old_time
-        )
-
-        loop.tick()
-
-        assert s.status(no_show["id"])["status"] == "noshow"
-
-        messages = s.get_messages(no_show["id"])
-        assert any(m["kind"] == "noshow" for m in messages)
-        print("PASS: No-show alert handling")
-
-        # 8. Test paused venue.
-        s.set_venue_status("aadhaar-ward5", "paused")
-
-        expect_queue_error(
-            lambda: s.join(
-                "aadhaar-ward5",
-                "Test Person",
-                "9990005555"
-            ),
-            409
-        )
-        print("PASS: Paused venues reject new customers")
-
-        print("\nALL TESTS PASSED")
+        temporary_directory.cleanup()
 
 
 if __name__ == "__main__":

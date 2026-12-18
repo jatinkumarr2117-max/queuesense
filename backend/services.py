@@ -1,11 +1,18 @@
+
 import hashlib
 import secrets
+import json
+import logging
+import math
 
 from datetime import datetime, timezone, timedelta
 
 from fastapi import HTTPException
 
 from db import connect
+
+
+logger = logging.getLogger(__name__)
 
 
 def now():
@@ -33,30 +40,19 @@ def join(venue_id, name, phone, priority=False, travel_min=15):
     phone = phone.strip()
 
     if not 2 <= len(name) <= 60:
-        raise HTTPException(
-            400,
-            "Name must be 2-60 characters"
-        )
+        raise HTTPException(400, "Name must be 2-60 characters")
 
     if (
         not 7 <= len(phone) <= 15
         or not phone.replace("+", "").isdigit()
     ):
-        raise HTTPException(
-            400,
-            "Enter a valid phone number"
-        )
+        raise HTTPException(400, "Enter a valid phone number")
 
     if not 0 <= travel_min <= 180:
-        raise HTTPException(
-            400,
-            "Travel time must be 0-180 minutes"
-        )
+        raise HTTPException(400, "Travel time must be 0-180 minutes")
 
-    # Generate customer access key.
     access_key = secrets.token_urlsafe(32)
 
-    # Store only its SHA-256 hash.
     key_hash = hashlib.sha256(
         access_key.encode()
     ).hexdigest()
@@ -69,16 +65,10 @@ def join(venue_id, name, phone, priority=False, travel_min=15):
         ).fetchone()
 
         if not venue:
-            raise HTTPException(
-                404,
-                "Venue not found"
-            )
+            raise HTTPException(404, "Venue not found")
 
         if venue["status"] != "open":
-            raise HTTPException(
-                409,
-                "This venue is currently closed"
-            )
+            raise HTTPException(409, "This venue is currently closed")
 
         duplicate = c.execute(
             """
@@ -94,8 +84,7 @@ def join(venue_id, name, phone, priority=False, travel_min=15):
         if duplicate:
             raise HTTPException(
                 409,
-                "This phone number already has an active token "
-                "at this venue"
+                "This phone number already has an active token at this venue"
             )
 
         number = c.execute(
@@ -107,22 +96,14 @@ def join(venue_id, name, phone, priority=False, travel_min=15):
             (venue_id,)
         ).fetchone()["n"]
 
-        # Patient registration cannot assign priority.
         patient_priority = 0
 
-        # SQLite automatically generates the INTEGER ID.
         cursor = c.execute(
             """
             INSERT INTO tokens(
-                venue_id,
-                number,
-                name,
-                phone,
-                priority,
-                travel_min,
-                status,
-                joined_at,
-                access_key_hash
+                venue_id, number, name, phone,
+                priority, travel_min, status,
+                joined_at, access_key_hash
             )
             VALUES (?, ?, ?, ?, ?, ?, 'waiting', ?, ?)
             """,
@@ -141,9 +122,7 @@ def join(venue_id, name, phone, priority=False, travel_min=15):
         token_id = cursor.lastrowid
 
         add_message(
-            c,
-            token_id,
-            venue_id,
+            c, token_id, venue_id,
             "You joined the queue.",
             "success"
         )
@@ -162,15 +141,11 @@ def join(venue_id, name, phone, priority=False, travel_min=15):
 def venue_list():
 
     with connect() as c:
-
         rows = c.execute(
             "SELECT * FROM venues ORDER BY name"
         ).fetchall()
 
-        return [
-            dict(row)
-            for row in rows
-        ]
+        return [dict(row) for row in rows]
 
 
 # ============================================================
@@ -187,10 +162,7 @@ def public_queue(venue_id):
         ).fetchone()
 
         if not venue:
-            raise HTTPException(
-                404,
-                "Venue not found"
-            )
+            raise HTTPException(404, "Venue not found")
 
         waiting = c.execute(
             """
@@ -236,23 +208,14 @@ def staff_queue(venue_id):
         ).fetchone()
 
         if not venue:
-            raise HTTPException(
-                404,
-                "Venue not found"
-            )
+            raise HTTPException(404, "Venue not found")
 
         rows = c.execute(
             """
             SELECT
-                id,
-                number,
-                name,
-                phone,
-                priority,
-                travel_min,
-                status,
-                joined_at,
-                called_at
+                id, number, name, phone,
+                priority, travel_min, status,
+                joined_at, called_at
             FROM tokens
             WHERE venue_id=?
             AND status IN ('waiting', 'serving')
@@ -269,10 +232,7 @@ def staff_queue(venue_id):
 
         return {
             "venue": dict(venue),
-            "tokens": [
-                dict(row)
-                for row in rows
-            ]
+            "tokens": [dict(row) for row in rows]
         }
 
 
@@ -301,10 +261,7 @@ def customer_status(token_id):
         ).fetchone()
 
         if not row:
-            raise HTTPException(
-                404,
-                "Token not found"
-            )
+            raise HTTPException(404, "Token not found")
 
         ahead = c.execute(
             """
@@ -353,10 +310,14 @@ def customer_status(token_id):
             "name": row["name"],
             "venue_name": row["venue_name"],
             "status": row["status"],
+
+            # 0 = Not requested
+            # 1 = Confirmation requested
+            # 2 = Confirmed
+            "asked_still": row["asked_still"],
+
             "people_ahead": (
-                ahead
-                if row["status"] == "waiting"
-                else 0
+                ahead if row["status"] == "waiting" else 0
             ),
             "estimated_wait_min": estimated_wait,
             "now_serving": serving,
@@ -383,10 +344,7 @@ def messages(token_id, after=0):
             (token_id, after)
         ).fetchall()
 
-        return [
-            dict(row)
-            for row in rows
-        ]
+        return [dict(row) for row in rows]
 
 
 # ============================================================
@@ -403,16 +361,10 @@ def cancel(token_id):
         ).fetchone()
 
         if not row:
-            raise HTTPException(
-                404,
-                "Token not found"
-            )
+            raise HTTPException(404, "Token not found")
 
         if row["status"] not in ("waiting", "serving"):
-            raise HTTPException(
-                409,
-                "Token is already finished"
-            )
+            raise HTTPException(409, "Token is already finished")
 
         c.execute(
             """
@@ -424,9 +376,7 @@ def cancel(token_id):
         )
 
         add_message(
-            c,
-            token_id,
-            row["venue_id"],
+            c, token_id, row["venue_id"],
             "Your token was cancelled.",
             "warning"
         )
@@ -448,10 +398,7 @@ def confirm(token_id):
         ).fetchone()
 
         if not row:
-            raise HTTPException(
-                404,
-                "Token not found"
-            )
+            raise HTTPException(404, "Token not found")
 
         if (
             row["status"] != "waiting"
@@ -472,9 +419,7 @@ def confirm(token_id):
         )
 
         add_message(
-            c,
-            token_id,
-            row["venue_id"],
+            c, token_id, row["venue_id"],
             "Thanks. Your place is confirmed.",
             "success"
         )
@@ -496,10 +441,7 @@ def call_next(venue_id):
         ).fetchone()
 
         if not venue:
-            raise HTTPException(
-                404,
-                "Venue not found"
-            )
+            raise HTTPException(404, "Venue not found")
 
         serving = c.execute(
             """
@@ -543,9 +485,7 @@ def call_next(venue_id):
         )
 
         add_message(
-            c,
-            row["id"],
-            venue_id,
+            c, row["id"], venue_id,
             "It is your turn. Please proceed to the counter.",
             "success"
         )
@@ -574,10 +514,7 @@ def finish_token(token_id):
         ).fetchone()
 
         if not row:
-            raise HTTPException(
-                404,
-                "Token not found"
-            )
+            raise HTTPException(404, "Token not found")
 
         if row["status"] != "serving":
             raise HTTPException(
@@ -595,9 +532,7 @@ def finish_token(token_id):
         )
 
         add_message(
-            c,
-            token_id,
-            row["venue_id"],
+            c, token_id, row["venue_id"],
             "Your service is complete.",
             "success"
         )
@@ -611,17 +546,10 @@ def finish_token(token_id):
 
 def set_venue(venue_id, field, value):
 
-    allowed = {
-        "status",
-        "notice",
-        "delay_min"
-    }
+    allowed = {"status", "notice", "delay_min"}
 
     if field not in allowed:
-        raise HTTPException(
-            400,
-            "Invalid field"
-        )
+        raise HTTPException(400, "Invalid field")
 
     with connect(immediate=True) as c:
 
@@ -631,10 +559,7 @@ def set_venue(venue_id, field, value):
         )
 
         if not result.rowcount:
-            raise HTTPException(
-                404,
-                "Venue not found"
-            )
+            raise HTTPException(404, "Venue not found")
 
     return {"ok": True}
 
@@ -672,9 +597,7 @@ def mark_noshow(token_id, cutoff):
         )
 
         add_message(
-            c,
-            token_id,
-            row["venue_id"],
+            c, token_id, row["venue_id"],
             "Your token was marked no-show after no confirmation.",
             "warning"
         )
@@ -719,9 +642,7 @@ def run_queue_checks():
             )
 
             add_message(
-                c,
-                row["id"],
-                row["venue_id"],
+                c, row["id"], row["venue_id"],
                 "Please confirm that you are still present in the queue.",
                 "action"
             )
@@ -738,15 +659,11 @@ def run_queue_checks():
         ).fetchall()
 
     for row in expired:
-
-        mark_noshow(
-            row["id"],
-            cutoff
-        )
+        mark_noshow(row["id"], cutoff)
 
 
 # ============================================================
-# CLINICAL INTAKE
+# CLINICAL INTAKE + ML TRIAGE
 # ============================================================
 
 def create_clinical_intake(
@@ -757,20 +674,24 @@ def create_clinical_intake(
     medical_history=None,
     current_medications=None,
     allergies=None,
-    vital_signs=None
+    vital_signs=None,
+    age_years=None,
+    age_months=None,
+    sex=None,
+    pregnant=None,
+    arrival_mode=None
 ):
-    import json
 
-    chief_complaint = chief_complaint.strip()
+    chief_complaint = (chief_complaint or "").strip()
     symptoms = (symptoms or "").strip()
 
     if not chief_complaint:
-        raise HTTPException(
-            422,
-            "Chief complaint is required"
-        )
+        raise HTTPException(422, "Chief complaint is required")
 
     vital_signs = vital_signs or {}
+
+    if not isinstance(vital_signs, dict):
+        raise HTTPException(422, "Vital signs must be an object")
 
     try:
         vital_signs_json = json.dumps(
@@ -787,7 +708,7 @@ def create_clinical_intake(
 
         token = c.execute(
             """
-            SELECT id, status
+            SELECT id, status, joined_at
             FROM tokens
             WHERE id=?
             """,
@@ -795,10 +716,7 @@ def create_clinical_intake(
         ).fetchone()
 
         if not token:
-            raise HTTPException(
-                404,
-                "Token not found"
-            )
+            raise HTTPException(404, "Token not found")
 
         if token["status"] not in ("waiting", "serving"):
             raise HTTPException(
@@ -821,6 +739,8 @@ def create_clinical_intake(
                 "Clinical intake has already been submitted"
             )
 
+        intake_created_at = now()
+
         cursor = c.execute(
             """
             INSERT INTO clinical_intakes (
@@ -833,9 +753,18 @@ def create_clinical_intake(
                 allergies,
                 vital_signs,
                 created_at,
-                updated_at
+                updated_at,
+                age_years,
+                age_months,
+                sex,
+                pregnant,
+                arrival_mode,
+                triage_status
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (
+                ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                ?, ?, ?, ?, ?, 'pending'
+            )
             """,
             (
                 token_id,
@@ -846,13 +775,194 @@ def create_clinical_intake(
                 current_medications,
                 allergies,
                 vital_signs_json,
-                now(),
-                now()
+                intake_created_at,
+                intake_created_at,
+                age_years,
+                age_months,
+                sex,
+                pregnant,
+                arrival_mode
             )
         )
 
+        intake_id = cursor.lastrowid
+        arrival_ts = token["joined_at"]
+
+    combined_complaint = chief_complaint
+
+    if symptoms:
+        combined_complaint += (
+            ". Additional symptoms: " + symptoms
+        )
+
+    if symptom_duration:
+        combined_complaint += (
+            ". Symptom duration: " + symptom_duration
+        )
+
+    patient_data = {
+        "chief_complaint": combined_complaint,
+        "known_conditions": medical_history or "",
+        "current_medications": current_medications or "",
+        "age_years": age_years,
+        "age_months": age_months,
+        "sex": sex,
+        "pregnant": pregnant,
+        "arrival_mode": arrival_mode,
+        "arrival_ts": arrival_ts,
+        "bp_systolic": vital_signs.get("bp_systolic"),
+        "bp_diastolic": vital_signs.get("bp_diastolic"),
+        "pulse_bpm": vital_signs.get("pulse_bpm"),
+        "temp_c": vital_signs.get("temp_c"),
+        "spo2_pct": vital_signs.get("spo2_pct")
+    }
+
+    try:
+
+        from ml.triage.triage_service import assess_patient
+
+        result = assess_patient(patient_data)
+
+        if not isinstance(result, dict):
+            raise ValueError(
+                "ML assessment did not return a dictionary"
+            )
+
+        triage_level = str(result.get("triage_level", ""))
+
+        allowed_levels = {"1", "2", "3", "4", "5", "ABSTAIN"}
+
+        if triage_level not in allowed_levels:
+            raise ValueError(
+                "ML assessment returned an invalid triage level"
+            )
+
+        red_flags = result.get("red_flags", [])
+
+        if not isinstance(red_flags, list):
+            raise ValueError(
+                "ML assessment returned invalid red flags"
+            )
+
+        department = result.get("department")
+
+        if department is not None and not isinstance(department, str):
+            raise ValueError(
+                "ML assessment returned an invalid department"
+            )
+
+        confidence = result.get("confidence")
+
+        if confidence is None:
+            confidence = result.get("triage_confidence")
+
+        if confidence is not None:
+
+            if (
+                isinstance(confidence, bool)
+                or not isinstance(confidence, (int, float))
+                or not math.isfinite(float(confidence))
+                or not 0 <= float(confidence) <= 1
+            ):
+                raise ValueError(
+                    "ML assessment returned invalid confidence"
+                )
+
+            confidence = float(confidence)
+
+        model_output_json = json.dumps(
+            result,
+            allow_nan=False
+        )
+
+        model_version = str(
+            result.get("prediction_source") or "ML_MODEL"
+        )
+
+        red_flag_codes_json = json.dumps(
+            red_flags,
+            allow_nan=False
+        )
+
+    except Exception:
+
+        logger.exception(
+            "ML clinical assessment failed for intake_id=%s token_id=%s",
+            intake_id,
+            token_id
+        )
+
+        with connect(immediate=True) as c:
+
+            c.execute(
+                """
+                UPDATE clinical_intakes
+                SET triage_status='unavailable', updated_at=?
+                WHERE id=?
+                """,
+                (now(), intake_id)
+            )
+
         return {
-            "intake_id": cursor.lastrowid,
+            "intake_id": intake_id,
             "token_id": token_id,
-            "status": "submitted"
+            "status": "submitted",
+            "triage_status": "unavailable",
+            "assessment_id": None,
+            "message": (
+                "Intake saved, but automated assessment is unavailable. "
+                "Clinician assessment required."
+            )
         }
+
+    assessment_created_at = now()
+
+    with connect(immediate=True) as c:
+
+        cursor = c.execute(
+            """
+            INSERT INTO clinical_assessments (
+                token_id,
+                triage_level,
+                department,
+                red_flag_codes,
+                confidence,
+                model_version,
+                assessment_status,
+                created_at,
+                model_output_json
+            )
+            VALUES (?, ?, ?, ?, ?, ?, 'pending_review', ?, ?)
+            """,
+            (
+                token_id,
+                triage_level,
+                department,
+                red_flag_codes_json,
+                confidence,
+                model_version,
+                assessment_created_at,
+                model_output_json
+            )
+        )
+
+        assessment_id = cursor.lastrowid
+
+        c.execute(
+            """
+            UPDATE clinical_intakes
+            SET triage_status='completed', updated_at=?
+            WHERE id=?
+            """,
+            (assessment_created_at, intake_id)
+        )
+
+    return {
+        "intake_id": intake_id,
+        "token_id": token_id,
+        "status": "submitted",
+        "triage_status": "completed",
+        "assessment_id": assessment_id,
+        "assessment_status": "pending_review",
+        "requires_clinician_review": True
+    }

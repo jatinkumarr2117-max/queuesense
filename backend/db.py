@@ -1,108 +1,68 @@
 
-import os
 import sqlite3
-from contextlib import contextmanager
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent
-DB_PATH = os.getenv("QS_DB", str(BASE_DIR / "queue.db"))
+DB_PATH = Path(__file__).resolve().parent / "queue.db"
 
 
-@contextmanager
-def connect(immediate=False):
-    conn = sqlite3.connect(
-        DB_PATH,
-        timeout=30,
-        check_same_thread=False
-    )
+def get_connection(immediate=False):
+    conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys=ON")
-    conn.execute("PRAGMA busy_timeout=30000")
-    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA foreign_keys = ON")
 
-    try:
-        if immediate:
-            conn.execute("BEGIN IMMEDIATE")
+    if immediate:
+        conn.execute("BEGIN IMMEDIATE")
 
-        yield conn
-        conn.commit()
-
-    except Exception:
-        conn.rollback()
-        raise
-
-    finally:
-        conn.close()
+    return conn
 
 
-def init():
-    with connect() as c:
+def init_db():
+    with get_connection() as conn:
+        c = conn.cursor()
+
         c.executescript("""
-        CREATE TABLE IF NOT EXISTS venues(
+        CREATE TABLE IF NOT EXISTS venues (
             id TEXT PRIMARY KEY,
             name TEXT NOT NULL,
-            kind TEXT DEFAULT 'General',
-            counters INTEGER NOT NULL DEFAULT 1,
-            avg_service REAL NOT NULL DEFAULT 5,
+            kind TEXT NOT NULL,
+            counters INTEGER NOT NULL,
+            avg_service REAL NOT NULL,
             status TEXT NOT NULL DEFAULT 'open',
-            notice TEXT DEFAULT '',
-            delay_min INTEGER DEFAULT 0
+            notice TEXT NOT NULL DEFAULT '',
+            delay_min REAL NOT NULL DEFAULT 0
         );
 
-        CREATE TABLE IF NOT EXISTS tokens(
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+        CREATE TABLE IF NOT EXISTS tokens (
+            id TEXT PRIMARY KEY,
             venue_id TEXT NOT NULL,
             number INTEGER NOT NULL,
-            name TEXT,
-            phone TEXT,
-            priority INTEGER DEFAULT 0,
-            travel_min INTEGER DEFAULT 15,
-            status TEXT DEFAULT 'waiting',
-            joined_at TEXT NOT NULL,
-            called_at TEXT,
-            finished_at TEXT,
-            alerted_leave INTEGER DEFAULT 0,
-            asked_still INTEGER DEFAULT 0,
-            asked_at TEXT,
-            access_key_hash TEXT
-        );
-
-        CREATE TABLE IF NOT EXISTS messages(
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            token_id INTEGER NOT NULL,
-            venue_id TEXT,
-            text TEXT NOT NULL,
-            kind TEXT,
-            created_at TEXT NOT NULL
-        );
-
-        
-        CREATE TABLE IF NOT EXISTS clinical_assessments(
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            token_id INTEGER NOT NULL,
-            triage_level TEXT NOT NULL
-                CHECK (triage_level IN ('1', '2', '3', '4', '5', 'ABSTAIN')),
-            department TEXT,
-            red_flag_codes TEXT NOT NULL DEFAULT '[]',
-            confidence REAL,
-            model_version TEXT,
-            assessment_status TEXT NOT NULL DEFAULT 'pending_review',
-            override_reason TEXT,
+            name TEXT NOT NULL,
+            phone TEXT NOT NULL,
+            travel_min INTEGER NOT NULL DEFAULT 15,
+            status TEXT NOT NULL DEFAULT 'waiting',
+            priority INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL,
-            FOREIGN KEY (token_id)
-                REFERENCES tokens(id) ON DELETE RESTRICT
+            access_key_hash TEXT,
+            alerted_leave INTEGER DEFAULT 0,
+            FOREIGN KEY (venue_id) REFERENCES venues(id)
+        );
+
+        CREATE TABLE IF NOT EXISTS messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            token_id TEXT NOT NULL,
+            message TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (token_id) REFERENCES tokens(id)
         );
 
         CREATE INDEX IF NOT EXISTS idx_tokens_queue
         ON tokens(venue_id, status, priority DESC, number);
 
-                CREATE INDEX IF NOT EXISTS idx_clinical_assessments_token
-        ON clinical_assessments(token_id, created_at);
-        
         CREATE INDEX IF NOT EXISTS idx_messages_token
         ON messages(token_id, id);
         """)
 
+        # Apply migrations to existing databases.
         columns = {
             row["name"]
             for row in c.execute(
@@ -120,27 +80,14 @@ def init():
                 "ALTER TABLE tokens ADD COLUMN alerted_leave INTEGER DEFAULT 0"
             )
 
+        # Configure Government Hospital, Hyderabad.
         venues = [
             (
-                "clinic-raman",
-                "Dr. Raman's Clinic",
-                "Clinic",
-                2,
-                5
-            ),
-            (
-                "lab-sharma",
-                "Sharma Pathology Lab",
-                "Laboratory",
-                2,
-                4
-            ),
-            (
-                "aadhaar-ward5",
-                "Aadhaar Centre, Ward 5",
-                "Service Centre",
-                3,
-                6
+                "govt-hospital-hyderabad",
+                "Government Hospital, Hyderabad",
+                "Hospital",
+                5,
+                15
             )
         ]
 
@@ -150,3 +97,10 @@ def init():
                 (id, name, kind, counters, avg_service)
                 VALUES (?, ?, ?, ?, ?)
             """, venue)
+
+        conn.commit()
+
+
+# Compatibility with backend/main.py
+connect = get_connection
+init = init_db

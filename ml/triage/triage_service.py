@@ -1,3 +1,4 @@
+
 """
 QueueSense Unified OPD Triage Service.
 HC-01 hackathon implementation.
@@ -7,14 +8,17 @@ Combines:
 2. Vital-based safety escalation
 3. Complaint-based Level 1 escalation
 4. Red-flag detection
-5. ML prediction
+5. ML prediction with validated output
 6. Safety-prioritized department routing
+7. Safe ABSTAIN fallback when ML is unavailable
 
 Not clinically validated.
 All outputs require clinician review.
 """
 
+import math
 import re
+from numbers import Real
 from typing import Any
 
 from ml.triage.vital_cleaning import clean_vitals
@@ -130,12 +134,12 @@ def _number(value: Any):
 
         result = float(value)
 
-        if result != result:
+        if not math.isfinite(result):
             return None
 
         return result
 
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
 
 
@@ -240,29 +244,143 @@ def _route_department(
     return "General Medicine"
 
 
+def _normalise_safety_level(value, field_name):
+
+    if value is None:
+        return None
+
+    if isinstance(value, bool):
+        raise ValueError(
+            f"Invalid {field_name} returned by safety rules."
+        )
+
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(
+            f"Invalid {field_name} returned by safety rules."
+        )
+
+    if not math.isfinite(number) or not number.is_integer():
+        raise ValueError(
+            f"Invalid {field_name} returned by safety rules."
+        )
+
+    level = int(number)
+
+    if level not in (1, 2, 3, 4, 5):
+        raise ValueError(
+            f"Out-of-range {field_name} returned by safety rules."
+        )
+
+    return level
+
+
+def _normalise_prediction(prediction: Any) -> dict:
+    """
+    Validate the complete ML prediction before using it.
+
+    Invalid output must never be converted into an assumed
+    triage level or department.
+    """
+
+    if not isinstance(prediction, dict):
+        raise ValueError("ML prediction is not a dictionary.")
+
+    raw_level = prediction.get("triage_level")
+
+    if isinstance(raw_level, bool):
+        raise ValueError("Invalid ML triage level.")
+
+    if not isinstance(raw_level, (Real, str)):
+        raise ValueError("Invalid ML triage level.")
+
+    try:
+        numeric_level = float(raw_level)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("Invalid ML triage level.")
+
+    if (
+        not math.isfinite(numeric_level)
+        or not numeric_level.is_integer()
+    ):
+        raise ValueError("Invalid ML triage level.")
+
+    triage_level = int(numeric_level)
+
+    if triage_level not in (1, 2, 3, 4, 5):
+        raise ValueError("ML triage level is outside the allowed range.")
+
+    department = prediction.get("department")
+
+    if (
+        not isinstance(department, str)
+        or department not in DEPARTMENTS
+    ):
+        raise ValueError("Invalid ML department.")
+
+    def validate_confidence(field):
+        value = prediction.get(field)
+
+        if isinstance(value, bool) or not isinstance(value, Real):
+            raise ValueError(
+                f"Invalid ML confidence field: {field}"
+            )
+
+        confidence = float(value)
+
+        if not math.isfinite(confidence) or not 0 <= confidence <= 1:
+            raise ValueError(
+                f"Out-of-range ML confidence field: {field}"
+            )
+
+        return confidence
+
+    return {
+        "triage_level": triage_level,
+        "department": department,
+        "triage_confidence": validate_confidence(
+            "triage_confidence"
+        ),
+        "department_confidence": validate_confidence(
+            "department_confidence"
+        ),
+    }
+
+
 def _abstain_result(
     red_flags=None,
     safety_triggers=None,
     complaint_triggers=None,
+    safety_level=None,
+    complaint_level=None,
+    reason="INSUFFICIENT_INFORMATION",
 ):
 
-    reason_codes = list(safety_triggers or [])
-    reason_codes.extend(complaint_triggers or [])
+    red_flags = list(red_flags or [])
+    safety_triggers = list(safety_triggers or [])
+    complaint_triggers = list(complaint_triggers or [])
+
+    reason_codes = (
+        safety_triggers
+        + complaint_triggers
+        + red_flags
+    )
 
     return {
         "triage_level": "ABSTAIN",
         "department": "",
-        "red_flags": red_flags or [],
+        "red_flags": red_flags,
         "confidence": None,
         "triage_confidence": None,
         "department_confidence": None,
         "prediction_source": "ABSTAIN",
         "reason_codes": sorted(set(reason_codes)),
-        "abstain_reason": "INSUFFICIENT_INFORMATION",
-        "safety_level": None,
-        "safety_triggers": safety_triggers or [],
-        "complaint_safety_level": None,
-        "complaint_safety_triggers": complaint_triggers or [],
+        "abstain_reason": reason,
+        "safety_level": safety_level,
+        "safety_triggers": safety_triggers,
+        "complaint_safety_level": complaint_level,
+        "complaint_safety_triggers": complaint_triggers,
         "requires_clinician_review": True,
         "safety_check_required": True,
         "model_only": False,
@@ -272,6 +390,10 @@ def _abstain_result(
 def assess_patient(record: dict) -> dict:
     """
     Main backend integration interface.
+
+    If ML prediction fails or returns invalid output, the
+    service preserves computed safety information and returns
+    ABSTAIN for mandatory clinician assessment.
     """
 
     if not isinstance(record, dict):
@@ -304,7 +426,13 @@ def assess_patient(record: dict) -> dict:
         vitals,
     )
 
-    safety_level = safety.get("safety_level")
+    if not isinstance(safety, dict):
+        raise ValueError("Invalid vital safety result.")
+
+    safety_level = _normalise_safety_level(
+        safety.get("safety_level"),
+        "safety_level",
+    )
 
     safety_triggers = list(
         safety.get("safety_triggers", [])
@@ -317,8 +445,12 @@ def assess_patient(record: dict) -> dict:
         red_flags,
     )
 
-    complaint_level = complaint_safety.get(
-        "complaint_safety_level"
+    if not isinstance(complaint_safety, dict):
+        raise ValueError("Invalid complaint safety result.")
+
+    complaint_level = _normalise_safety_level(
+        complaint_safety.get("complaint_safety_level"),
+        "complaint_safety_level",
     )
 
     complaint_triggers = list(
@@ -328,7 +460,7 @@ def assess_patient(record: dict) -> dict:
         )
     )
 
-    # 5. ABSTAIN ONLY IF NO SAFETY ESCALATION EXISTS
+    # 5. INSUFFICIENT INFORMATION
 
     if (
         _is_unassessable(cleaned_record, vitals)
@@ -337,26 +469,47 @@ def assess_patient(record: dict) -> dict:
         and not red_flags
     ):
         return _abstain_result(
-            red_flags,
-            safety_triggers,
-            complaint_triggers,
+            red_flags=red_flags,
+            safety_triggers=safety_triggers,
+            complaint_triggers=complaint_triggers,
+            safety_level=safety_level,
+            complaint_level=complaint_level,
         )
 
-    # 6. ML PREDICTION
+    # 6. ML PREDICTION WITH SAFE FALLBACK
 
-    prediction = predict_patient(cleaned_record)
+    try:
+        raw_prediction = predict_patient(cleaned_record)
 
-    model_level = int(prediction["triage_level"])
+        prediction = _normalise_prediction(
+            raw_prediction
+        )
 
+    except Exception as exc:
+
+        # Do not discard already-computed clinical safety data.
+        # Do not invent a replacement triage level.
+
+        failure_reason = (
+            "INVALID_MODEL_OUTPUT"
+            if isinstance(exc, ValueError)
+            else "MODEL_UNAVAILABLE"
+        )
+
+        return _abstain_result(
+            red_flags=red_flags,
+            safety_triggers=safety_triggers,
+            complaint_triggers=complaint_triggers,
+            safety_level=safety_level,
+            complaint_level=complaint_level,
+            reason=failure_reason,
+        )
+
+    model_level = prediction["triage_level"]
     model_department = prediction["department"]
 
-    triage_confidence = float(
-        prediction["triage_confidence"]
-    )
-
-    department_confidence = float(
-        prediction["department_confidence"]
-    )
+    triage_confidence = prediction["triage_confidence"]
+    department_confidence = prediction["department_confidence"]
 
     # 7. COMBINE ALL DECISIONS
 
@@ -370,21 +523,17 @@ def assess_patient(record: dict) -> dict:
 
     prediction_source = "ML_MODEL"
 
-    # Complaint-based Level 1
+    # Complaint-based safety override
 
     if complaint_level is not None:
-
-        complaint_level = int(complaint_level)
 
         if complaint_level < final_level:
             final_level = complaint_level
             prediction_source = "COMPLAINT_SAFETY_OVERRIDE"
 
-    # Vital-based safety
+    # Vital-based safety override
 
     if safety_level is not None:
-
-        safety_level = int(safety_level)
 
         if safety_level < final_level:
             final_level = safety_level

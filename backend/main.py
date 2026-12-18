@@ -226,6 +226,33 @@ class ClinicalIntake(BaseModel):
         default_factory=dict
     )
 
+    age_years: float | None = Field(
+        default=None,
+        ge=0,
+        le=120
+    )
+
+    age_months: float | None = Field(
+        default=None,
+        ge=0,
+        le=1440
+    )
+
+    sex: str | None = Field(
+        default=None,
+        max_length=40
+    )
+
+    pregnant: str | None = Field(
+        default=None,
+        max_length=40
+    )
+
+    arrival_mode: str | None = Field(
+        default=None,
+        max_length=100
+    )
+
 
 class ClinicalReview(BaseModel):
 
@@ -658,7 +685,12 @@ def get_clinical_assessment(
                 ci.medical_history,
                 ci.current_medications,
                 ci.allergies,
-                ci.vital_signs
+                ci.vital_signs,
+                ci.age_years,
+                ci.age_months,
+                ci.sex,
+                ci.pregnant,
+                ci.arrival_mode
             FROM clinical_assessments ca
             LEFT JOIN clinical_intakes ci
                 ON ci.token_id = ca.token_id
@@ -696,6 +728,16 @@ def get_clinical_assessment(
 
         result["vital_signs"] = {}
 
+    try:
+
+        result["model_output"] = json.loads(
+            result.get("model_output_json") or "{}"
+        )
+
+    except (TypeError, ValueError):
+
+        result["model_output"] = {}
+
     return result
 
 
@@ -720,7 +762,6 @@ def review_clinical_assessment(
         else None
     )
 
-    # Rejection and override require an explanation.
     if body.action in ("rejected", "overridden"):
 
         if not reason:
@@ -730,7 +771,6 @@ def review_clinical_assessment(
                 "A reason is required for rejection or override"
             )
 
-    # An override must supply a valid new triage level.
     if body.action == "overridden" and not body.triage_level:
 
         raise HTTPException(
@@ -738,7 +778,6 @@ def review_clinical_assessment(
             "A triage level is required for an override"
         )
 
-    # Only overrides can change the triage level.
     if body.action != "overridden" and body.triage_level is not None:
 
         raise HTTPException(
@@ -750,7 +789,6 @@ def review_clinical_assessment(
 
     with connect(immediate=True) as c:
 
-        # Recheck clinician status inside the transaction.
         active_clinician = c.execute(
             """
             SELECT id
@@ -837,7 +875,6 @@ def review_clinical_assessment(
                 "Assessment was already reviewed"
             )
 
-        # Record the clinician's decision in the audit table.
         c.execute(
             """
             INSERT INTO clinical_assessment_audit (
@@ -980,7 +1017,12 @@ def submit_clinical_intake(
         medical_history=body.medical_history,
         current_medications=body.current_medications,
         allergies=body.allergies,
-        vital_signs=body.vital_signs
+        vital_signs=body.vital_signs,
+        age_years=body.age_years,
+        age_months=body.age_months,
+        sex=body.sex,
+        pregnant=body.pregnant,
+        arrival_mode=body.arrival_mode
     )
 
 
