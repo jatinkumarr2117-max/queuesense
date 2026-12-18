@@ -323,3 +323,29 @@ def test_http_api_end_to_end(database, monkeypatch):
         )
         assert status.status_code == 200
         assert status.json()["status"] == "done"
+
+def test_call_next_pauses_until_pending_intake_is_reviewed(database):
+    pending_patient = register("Pending Review Patient", "9990001011")
+    routine_patient = register("Routine Patient", "9990001012")
+    services.create_clinical_intake(
+        pending_patient["token_id"],
+        {"chief_complaint": "Synthetic complaint", "vital_signs": {}},
+    )
+
+    queue = services.staff_queue("clinic-raman")
+    assert queue["pending_review_count"] == 1
+    assert queue["tokens"][0]["id"] == pending_patient["token_id"]
+    assert queue["tokens"][0]["triage_level"] is None
+
+    paused = services.call_next("clinic-raman")
+    assert paused["called"] is None
+    assert paused["pending_reviews"] == 1
+
+    assessment = services.list_clinical_assessments("pending_review")[0]
+    services.review_clinical_assessment(
+        assessment["id"], 2, "Emergency/Casualty",
+        ["RF_TEST"], "Synthetic review", "", "clinician"
+    )
+    called = services.call_next("clinic-raman")
+    assert called["called"]["id"] == pending_patient["token_id"]
+
