@@ -277,7 +277,8 @@ def staff_queue(venue_id):
 
         pending_review_count = sum(
             1 for token in tokens
-            if token.get("clinical_status") == "pending_review"
+            if token.get("status") == "waiting"
+            and token.get("clinical_status") == "pending_review"
         )
         return {
             "venue": dict(venue),
