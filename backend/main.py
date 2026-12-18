@@ -611,6 +611,23 @@ def clinician_assessment_detail(
     return services.get_clinical_assessment(assessment_id)
 
 
+@app.get("/clinician/assessments/{assessment_id}/suggestion")
+def clinician_assessment_suggestion(
+    assessment_id: str,
+    authorization: str | None = Header(default=None)
+):
+    require_role(authorization, {"clinician", "admin"})
+    assessment = services.get_clinical_assessment(assessment_id)
+    try:
+        from ml.triage_predict import suggest_triage
+        return suggest_triage(assessment["intake"])
+    except FileNotFoundError as exc:
+        return {
+            "available": False,
+            "message": str(exc)
+        }
+
+
 @app.post("/clinician/assessments/{assessment_id}/review")
 def clinician_assessment_review(
     assessment_id: str,
