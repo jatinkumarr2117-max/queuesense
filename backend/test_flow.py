@@ -273,6 +273,13 @@ def test_http_api_end_to_end(database, monkeypatch):
         assert worklist.status_code == 200
         assessment_id = worklist.json()[0]["id"]
 
+        suggestion = client.get(
+            f"/clinician/assessments/{assessment_id}/suggestion",
+            headers=clinician_headers,
+        )
+        assert suggestion.status_code == 200
+        assert "available" in suggestion.json()
+
         reviewed = client.post(
             f"/clinician/assessments/{assessment_id}/review",
             headers=clinician_headers,
