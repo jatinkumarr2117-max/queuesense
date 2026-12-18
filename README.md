@@ -6,7 +6,7 @@ QueueSense is a prototype for managing outpatient queues and recording structure
 
 ## Current workflow
 
-1. **Venue selection** — choose an open clinic or service venue.
+1. **Venue selection** — Government Hospital, Hyderabad is the active registration venue. Legacy venue records are retained in SQLite for historical references but are not offered for new registrations.
 2. **Patient registration** — create a token and a one-time access key. The backend stores only a hash of the access key.
 3. **Patient tracking** — the patient can view queue position, estimated wait, messages, confirm presence, or cancel their token.
 4. **Clinical intake** — structured complaint, symptoms, history, medication, allergies, age, and optional observations are stored against the token.
