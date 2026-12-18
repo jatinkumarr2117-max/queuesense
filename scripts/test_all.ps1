@@ -17,12 +17,12 @@ $env:QS_ADMIN_PASSWORD = "queuesense-test-admin-password"
 $env:QS_CLINICIAN_PASSWORD = "queuesense-test-clinician-password"
 $env:PYTHONPATH = "$RepoRoot\backend;$RepoRoot\ml;$RepoRoot"
 
-Write-Host "`n[1/8] Installing backend and ML test dependencies"
+Write-Host "`n[1/9] Installing backend and ML test dependencies"
 Invoke-Native "python" @("-m", "pip", "install", "-r", "backend\requirements-dev.txt", "-r", "ml\requirements.txt")
-Write-Host "`n[2/8] Training synthetic ML models"
+Write-Host "`n[2/9] Training synthetic ML models"
 Invoke-Native "python" @("-m", "ml.train")
 Invoke-Native "python" @("-m", "ml.triage_train")
-Write-Host "`n[3/8] Running backend API and end-to-end workflow tests"
+Write-Host "`n[3/9] Running backend API and end-to-end workflow tests"
 Invoke-Native "python" @("-m", "pytest", "backend\test_flow.py", "-q")
 Write-Host "`n[4/9] Running ML model tests" -ForegroundColor Cyan
 Invoke-Native "python" @("-m", "pytest", "ml\test_model.py", "ml\test_triage_model.py", "-q")
