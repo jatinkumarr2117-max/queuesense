@@ -9,3 +9,6 @@ __pycache__/
 # Frontend dependencies and build files
 **/node_modules/
 **/dist/
+
+# Keep the safe template in version control
+!.env.example
