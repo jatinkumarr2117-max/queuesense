@@ -133,7 +133,7 @@ class VenueSetting(BaseModel):
 
 
 class ClinicalIntake(BaseModel):
-    chief_complaint: str = Field(min_length=1, max_length=2000)
+    chief_complaint: str = Field(min_length=1, max_length=12000)
     symptoms: str = Field(default="", max_length=4000)
     symptom_duration: str = Field(default="", max_length=100)
     medical_history: str = Field(default="", max_length=3000)
