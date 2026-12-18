@@ -55,7 +55,8 @@ jobs:
       run:
         working-directory: .
     env:
-      PYTHONPATH: ml
+      # Include the repository root for web.baseline imports and ml for ML package imports.
+      PYTHONPATH: .:ml
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -68,6 +69,8 @@ jobs:
       - run: python -m ml.train
       - run: python -m ml.triage_train
       - run: pytest ml/test_model.py ml/test_triage_model.py -q
+      - name: Run H1 baseline-rule regression tests
+        run: pytest tests/test_h1_fever_thresholds.py -q
 
   container-build:
     runs-on: ubuntu-latest

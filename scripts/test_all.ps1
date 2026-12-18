@@ -17,27 +17,30 @@ $env:QS_ADMIN_PASSWORD = "queuesense-test-admin-password"
 $env:QS_CLINICIAN_PASSWORD = "queuesense-test-clinician-password"
 $env:PYTHONPATH = "$RepoRoot\backend;$RepoRoot\ml;$RepoRoot"
 
-Write-Host "`n[1/8] Installing backend and ML test dependencies"
+Write-Host "`n[1/9] Installing backend and ML test dependencies"
 Invoke-Native "python" @("-m", "pip", "install", "-r", "backend\requirements-dev.txt", "-r", "ml\requirements.txt")
-Write-Host "`n[2/8] Training synthetic ML models"
+Write-Host "`n[2/9] Training synthetic ML models"
 Invoke-Native "python" @("-m", "ml.train")
 Invoke-Native "python" @("-m", "ml.triage_train")
-Write-Host "`n[3/8] Running backend API and end-to-end workflow tests"
+Write-Host "`n[3/9] Running backend API and end-to-end workflow tests"
 Invoke-Native "python" @("-m", "pytest", "backend\test_flow.py", "-q")
-Write-Host "`n[4/8] Running ML model and clinical-safety rule tests"
+Write-Host "`n[4/9] Running ML model tests" -ForegroundColor Cyan
 Invoke-Native "python" @("-m", "pytest", "ml\test_model.py", "ml\test_triage_model.py", "-q")
 
-Write-Host "`n[5/8] Installing frontend dependencies"
+Write-Host "`n[5/9] Running H1 baseline-rule threshold regression tests" -ForegroundColor Cyan
+Invoke-Native "python" @("-m", "pytest", "tests\test_h1_fever_thresholds.py", "-q")
+
+Write-Host "`n[6/9] Installing frontend dependencies"
 Push-Location "web\frontend"
 try {
     Invoke-Native "npm" @("ci")
-    Write-Host "`n[6/8] Checking frontend dependency vulnerabilities"
+    Write-Host "`n[7/9] Checking frontend dependency vulnerabilities"
     Invoke-Native "npm" @("audit", "--audit-level=high")
-    Write-Host "`n[7/8] Building the production frontend"
+    Write-Host "`n[8/9] Building the production frontend"
     Invoke-Native "npm" @("run", "build")
 } finally { Pop-Location }
 
-Write-Host "`n[8/8] Validating Compose and building the deployment image"
+Write-Host "`n[9/9] Validating Compose and building the deployment image"
 Invoke-Native "docker" @("compose", "config", "--quiet")
 Invoke-Native "docker" @("build", "--tag", "queuesense:test", ".")
 Write-Host "`nChecking the running local API health endpoint"
@@ -48,4 +51,4 @@ try {
 } catch { throw "Local API health check failed at http://localhost:8000/health. $($_.Exception.Message)" }
 
 Write-Host "`n========== ALL QUEUESENSE CHECKS PASSED ==========" -ForegroundColor Green
-Write-Host "Backend workflow, ML, frontend build/audit, Docker build, and live health checks passed."
+Write-Host "Backend workflow, ML, H1 regression, frontend build/audit, Docker build, and live health checks passed."

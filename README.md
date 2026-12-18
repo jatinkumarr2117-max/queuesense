@@ -26,6 +26,7 @@
 - [Database and generated files](#database-and-generated-files)
 - [Security, privacy, and limitations](#security-privacy-and-limitations)
 - [Deployment notes](#deployment-notes)
+- [Evaluation submission](#evaluation-submission)
 
 ## Project objectives
 
@@ -142,36 +143,30 @@ The main FastAPI application can serve the production-built frontend from `web/f
 
 ```text
 queuesense/
-├── .github/
-│   └── workflows/
-│       └── ci.yml
-├── backend/
-│   ├── main.py
-│   ├── db.py
-│   ├── requirements.txt
-│   ├── requirements-dev.txt
-│   └── test_flow.py
-├── ml/
-│   ├── train.py
-│   ├── triage_train.py
-│   ├── ml_api.py
-│   ├── requirements.txt
-│   ├── requirements-triage.txt
-│   ├── test_model.py
-│   └── test_triage_model.py
+├── .github/workflows/       # CI and model-training workflows
+├── backend/                 # FastAPI app, SQLite persistence, auth, services and API tests
+├── docs/                    # Implementation audit, presentation runbook and technical notes
+├── ml/                      # Synthetic model training, inference and tests
+├── scripts/                 # Windows full-check script
+├── tests/                   # Focused H1 baseline-rule regression tests
 ├── web/
-│   ├── frontend/
-│   │   ├── package.json
-│   │   ├── package-lock.json
-│   │   └── src/
-│   ├── baseline/
-│   └── data/
+│   ├── baseline/             # Transparent baseline triage rules
+│   ├── data/                 # Synthetic H1 data and supporting reference files
+│   └── frontend/             # React + TypeScript + Vite application
 ├── .env.example
-├── .gitignore
 ├── Dockerfile
 ├── compose.yaml
-└── render.yaml
+├── README.md
+└── SUBMISSION_GUIDE.md
 ```
+
+Further technical notes:
+
+- [System architecture](docs/ARCHITECTURE.md)
+- [ML methodology and reproducibility](docs/ML_METHODOLOGY.md)
+- [Implementation audit and known gaps](docs/IMPLEMENTATION_AUDIT.md)
+- [Presentation runbook](docs/PRESENTATION_RUNBOOK.md)
+- [Source-code ZIP instructions](SUBMISSION_GUIDE.md)
 
 ## Requirements
 
@@ -301,7 +296,7 @@ pip install -r ml\requirements-triage.txt
 python -m ml.triage_train
 ```
 
-The generated model artifact is `ml/triage_model.joblib` and is intentionally excluded from Git.
+The generated model artifact is `ml/triage_model.joblib` and is intentionally excluded from Git. The separate `ml/train_h1_temporal.py` script is an additional chronological-holdout experiment; the standard Docker and CI workflows currently use `ml.triage_train`. See [ML methodology](docs/ML_METHODOLOGY.md) for the distinction.
 
 ### Optional wait-time model
 
@@ -314,7 +309,7 @@ pip install -r ml\requirements.txt
 python -m ml.train
 ```
 
-Generated model artifacts are excluded from Git and can be recreated using the training scripts.
+The wait-time model artifact `ml/model.joblib` and chart `ml/results.png` are currently tracked in the repository. Running the training script regenerates them; inspect any resulting changes before committing.
 
 ## Optional wait-time prediction API
 
@@ -403,6 +398,7 @@ $env:PYTHONPATH = "$PWD\ml"
 python -m ml.train
 python -m ml.triage_train
 pytest ml\test_model.py ml\test_triage_model.py -q
+pytest tests\test_h1_fever_thresholds.py -q
 ```
 
 ### Frontend checks
@@ -421,6 +417,7 @@ The workflow at `.github/workflows/ci.yml` runs on pushes and pull requests. It 
 - Backend workflow tests.
 - Frontend dependency installation, npm security audit, and production build.
 - Wait-time and triage model training and tests.
+- H1 baseline-rule threshold regression tests.
 - Docker image build.
 
 A successful local test run does not automatically deploy the application.
@@ -430,7 +427,7 @@ A successful local test run does not automatically deploy the application.
 - Local development defaults to `backend/queue.db`.
 - Docker Compose uses the persistent named volume `queuesense_data` and stores the database at `/data/queue.db`.
 - SQLite database files and their WAL/SHM sidecars are excluded from Git.
-- Model artifacts and frontend build output are generated locally or during the container build and are excluded from Git.
+- The wait-time model artifact `ml/model.joblib` and chart `ml/results.png` are currently tracked; the H1 artifact `ml/triage_model.joblib` and frontend build output are generated locally or during the container build and are excluded from Git.
 - Back up the SQLite database before changing hosting providers, changing database configuration, or performing a migration.
 - Never commit a real database containing personal or patient information.
 
@@ -458,6 +455,10 @@ For a Vercel frontend deployment:
 4. Ensure the backend's SQLite database is stored on persistent storage. Do not rely on an ephemeral server filesystem for database retention.
 
 ---
+
+## Evaluation submission
+
+For the recommended source-only ZIP contents, exclusions, final verification and packaging command, follow [SUBMISSION_GUIDE.md](SUBMISSION_GUIDE.md). Keep the synthetic datasets under `web/data/`; the H1 training scripts depend on them. Do not include local databases, virtual environments, `node_modules`, secrets, or real patient information.
 
 ## Project status
 
