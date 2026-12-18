@@ -37,6 +37,24 @@ def _service_samples(rows):
     return samples
 
 
+
+def _experimental_ml_wait(waiting, counters, priority_share, service_time):
+    """Return an optional synthetic LightGBM estimate; never block capacity metrics."""
+    if waiting > 200 or counters > 10:
+        return None
+    try:
+        from ml.predict import predict_wait
+        current = datetime.now()
+        return predict_wait(
+            current.hour, current.weekday(), waiting, counters,
+            priority_share, service_time
+        )
+    except Exception:
+        # The backend remains fully usable if optional ML dependencies/artifact
+        # are unavailable or incompatible in a local environment.
+        return None
+
+
 def capacity_snapshot(venue_id):
     """Return aggregate operational metrics without patient identifiers."""
     with connect() as c:
@@ -49,7 +67,7 @@ def capacity_snapshot(venue_id):
 
         queue_rows = c.execute(
             """
-            SELECT t.status, t.joined_at, t.called_at,
+            SELECT t.status, t.joined_at, t.called_at, t.priority,
                    COALESCE((
                      SELECT a.department FROM clinical_assessments a
                      WHERE a.token_id=t.id
@@ -81,9 +99,17 @@ def capacity_snapshot(venue_id):
     waiting = sum(waiting_by_department.values())
     serving = sum(serving_by_department.values())
     counters = max(1, int(venue["counters"] or 1))
+    priority_count = sum(
+        1 for row in queue_rows
+        if row["status"] == "waiting" and int(row["priority"] or 0) > 0
+    )
+    priority_share = priority_count / max(1, waiting)
     global_samples = _service_samples(completed_rows)
     venue_fallback = max(1.0, float(venue["avg_service"] or 5))
     global_service = median(global_samples) if len(global_samples) >= 3 else venue_fallback
+    experimental_ml_wait = _experimental_ml_wait(
+        waiting, counters, priority_share, global_service
+    )
 
     departments = []
     for department in sorted(set(waiting_by_department) | set(serving_by_department)):
@@ -136,6 +162,11 @@ def capacity_snapshot(venue_id):
         "counter_utilization_pct": utilization,
         "average_service_min": round(global_service, 1),
         "service_sample_count": len(global_samples),
+        "experimental_ml_wait_min": experimental_ml_wait,
+        "experimental_ml_wait_notice": (
+            "Optional LightGBM estimate trained on synthetic queue simulations. "
+            "It is experimental, may be unavailable, and is not a validated patient ETA."
+        ),
         "departments": departments,
         "alerts": alerts,
         "forecast_disclaimer": (

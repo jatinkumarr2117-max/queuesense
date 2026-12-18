@@ -22,7 +22,7 @@ QueueSense is a prototype for managing outpatient queues and recording structure
 - **Persistence:** SQLite with WAL mode (backend/queue.db by default)
 - **Authentication:** signed role sessions for staff/admin/clinician and per-token customer access keys
 - **Clinical-assist ML:** the H1 triage suggestion pipeline is trained on synthetic data and is available to clinicians for review when its model artifact exists. It can abstain and never commits queue priority.
-- **Wait-time ML:** ml/ also contains a separate LightGBM experiment trained on synthetic queue simulations; it is not a validated hospital ETA and is not connected to clinical priority.
+- **Wait-time ML:** the LightGBM queue model is available in Capacity Intelligence as an optional experimental estimate; it is trained on synthetic simulations and is not a validated hospital ETA or clinical-priority input.
 
 ## Run locally (Windows PowerShell)
 
@@ -103,6 +103,8 @@ pytest backend\test_flow.py -q
 pip install -r ml\requirements.txt
 $env:PYTHONPATH="$PWD\ml"
 python -m ml.triage_train
+python -m ml.train
+python -m ml.triage_train
 pytest ml\test_model.py ml\test_triage_model.py -q
 cd web\frontend
 npm ci
@@ -126,7 +128,7 @@ This generates ml/triage_model.joblib. The clinician review screen uses that art
 
 ## Optional ML wait-time API
 
-The repository includes a separate LightGBM wait-time model under ml/. It is trained on synthetic queue simulations and is not a clinical triage model or a validated hospital ETA. It is currently a standalone API, not a source of clinical priority.
+The repository includes a LightGBM wait-time model under ml/. Capacity Intelligence can display its optional experimental estimate when the model and dependencies are available. It is trained on synthetic queue simulations and is not a clinical triage model or a validated hospital ETA. The estimate never changes queue order or clinical priority.
 
 Run it in a separate terminal:
 

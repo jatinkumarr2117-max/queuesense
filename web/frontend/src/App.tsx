@@ -590,7 +590,7 @@ type CapacitySnapshot = {
   counter_utilization_pct: number; average_service_min: number; service_sample_count: number;
   departments: Array<{ department: string; waiting: number; serving: number; estimated_wait_min: number; wait_range_min: number[]; sample_count: number; estimate_basis: string; confidence: string }>;
   alerts: Array<{ level: string; code: string; message: string }>;
-  forecast_disclaimer: string;
+  forecast_disclaimer: string; experimental_ml_wait_min?: number | null; experimental_ml_wait_notice?: string;
 }
 type CapacityScenario = {
   horizon_minutes: number; counters: number; avg_service_min: number;
@@ -616,14 +616,14 @@ function CapacityPage({venueId,loggedIn}:{venueId:string;loggedIn:boolean}) {
   return <div className="dashboard-content">
     {error&&<div className="notice-banner error-banner" role="alert">{error}</div>}
     <section className="metrics-grid">
-      {[{label:'Waiting workload',value:snapshot?.waiting??'—'},{label:'Currently serving',value:snapshot?.serving??'—'},{label:'Counter utilisation',value:snapshot?snapshot.counter_utilization_pct+'%':'—'},{label:'Observed service time',value:snapshot?snapshot.average_service_min+' min':'—'}].map(item=><article className="metric-card" key={item.label}><div className="metric-top"><span>{item.label}</span><div className="metric-icon emerald"><Gauge size={19}/></div></div><div className="metric-value">{item.value}</div><div className="metric-description">Aggregate operational data</div><div className="metric-bottom-line"/></article>)}
+      {[{label:'Waiting workload',value:snapshot?.waiting??'—'},{label:'Currently serving',value:snapshot?.serving??'—'},{label:'Counter utilisation',value:snapshot?snapshot.counter_utilization_pct+'%':'—'},{label:'Observed service time',value:snapshot?snapshot.average_service_min+' min':'—'},{label:'Experimental ML wait estimate',value:snapshot?(snapshot.experimental_ml_wait_min==null?'Unavailable':snapshot.experimental_ml_wait_min+' min'):'—'}].map(item=><article className="metric-card" key={item.label}><div className="metric-top"><span>{item.label}</span><div className="metric-icon emerald"><Gauge size={19}/></div></div><div className="metric-value">{item.value}</div><div className="metric-description">Aggregate operational data</div><div className="metric-bottom-line"/></article>)}
     </section>
     <section className="panel">
       <div className="panel-header"><div><div className="panel-title"><Activity size={19}/><h3>Capacity monitor</h3></div><p>{snapshot?.venue_name||'Hospital'} · {snapshot?.configured_counters??'—'} configured counters · {snapshot?.service_sample_count??0} completed service samples</p></div><button className="secondary-button" onClick={()=>void load()} disabled={busy}><RefreshCw size={15}/>Refresh</button></div>
       {alerts.length ? alerts.map(a=><div className={'notice-banner '+(a.level==='warning'?'warning-banner':'')} key={a.code}><AlertCircle size={17}/>{a.message}</div>) : <p className="empty-inline">No operational congestion rules are currently triggered.</p>}
       <h4>Department workload and estimated waits</h4>
       {departments.length ? <div className="table-wrap"><table className="queue-table"><thead><tr><th>Department</th><th>Waiting</th><th>Serving</th><th>Estimated wait</th><th>Confidence</th></tr></thead><tbody>{departments.map(d=><tr key={d.department}><td>{d.department}</td><td>{d.waiting}</td><td>{d.serving}</td><td>{d.estimated_wait_min} min ({Array.isArray(d.wait_range_min) && d.wait_range_min.length >= 2 ? `${d.wait_range_min[0]}–${d.wait_range_min[1]}` : 'range unavailable'} min)</td><td>{d.confidence}</td></tr>)}</tbody></table></div> : <p className="empty-inline">No active department workload.</p>}
-      <p className="muted-note">{snapshot?.forecast_disclaimer||'Wait estimates are operational planning ranges, not guaranteed appointment times.'} Estimates use a venue fallback until at least three completed service samples are available; confidence remains low with fewer than ten samples.</p>
+      <p className="muted-note">{snapshot?.forecast_disclaimer||'Wait estimates are operational planning ranges, not guaranteed appointment times.'} Estimates use a venue fallback until at least three completed service samples are available; confidence remains low with fewer than ten samples.</p><p className="muted-note">{snapshot?.experimental_ml_wait_notice}</p>
     </section>
     <section className="panel form-panel">
       <PanelHeading icon={<Gauge size={19}/>} title="Digital-twin scenario lab" subtitle="Change assumptions and explore a hypothetical future queue. This does not change live operations."/>

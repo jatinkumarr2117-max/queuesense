@@ -27,7 +27,7 @@ COPY web/baseline/ /app/web/baseline/
 COPY web/data/ /app/web/data/
 COPY --from=frontend-build /app/web/frontend/dist/ /app/web/frontend/dist/
 
-RUN mkdir -p /data && python -m ml.triage_train
+RUN mkdir -p /data && python -m ml.train && python -m ml.triage_train
 
 WORKDIR /app/backend
 EXPOSE 8000

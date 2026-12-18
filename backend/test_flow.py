@@ -659,6 +659,20 @@ def test_capacity_snapshot_reports_aggregate_workload_without_patient_identifier
     assert "token_id" not in snapshot
 
 
+def test_capacity_snapshot_includes_optional_experimental_ml_estimate(database, monkeypatch):
+    import capacity_intelligence
+
+    register("ML Wait Patient", "9990001294")
+    monkeypatch.setattr(
+        capacity_intelligence,
+        "_experimental_ml_wait",
+        lambda waiting, counters, priority_share, service_time: 17,
+    )
+    snapshot = capacity_intelligence.capacity_snapshot("govt-hospital-hyderabad")
+    assert snapshot["experimental_ml_wait_min"] == 17
+    assert "synthetic queue simulations" in snapshot["experimental_ml_wait_notice"]
+
+
 def test_capacity_simulation_is_read_only_and_bounds_projected_backlog(database):
     patient = register("Simulation Patient", "9990001193")
     before = services.public_queue("govt-hospital-hyderabad")
