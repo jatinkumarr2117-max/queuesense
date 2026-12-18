@@ -74,6 +74,34 @@ def init():
             created_at TEXT NOT NULL
         );
 
+        CREATE TABLE IF NOT EXISTS clinical_assessments(
+            id TEXT PRIMARY KEY,
+            token_id TEXT NOT NULL,
+            intake_json TEXT NOT NULL,
+            assessment_status TEXT NOT NULL DEFAULT 'pending_review',
+            triage_level INTEGER,
+            department TEXT,
+            red_flag_codes TEXT NOT NULL DEFAULT '[]',
+            confidence REAL,
+            override_reason TEXT,
+            reviewer_role TEXT,
+            reviewer_note TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_clinical_assessments_status
+        ON clinical_assessments(assessment_status, created_at);
+
+        CREATE TABLE IF NOT EXISTS clinical_assessment_audit(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            assessment_id TEXT NOT NULL,
+            action TEXT NOT NULL,
+            actor_role TEXT NOT NULL,
+            details_json TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+
         CREATE INDEX IF NOT EXISTS idx_tokens_queue
         ON tokens(venue_id, status, priority DESC, number);
 
