@@ -1084,19 +1084,21 @@ def clinical_assessment_audit(assessment_id):
 
 
 def batch_assessment_overview(assessment_ids):
-    """Return a bounded clinician-only overview; never assigns clinical priority."""
+    """Build a clinician-confirmed priority board without making clinical decisions."""
     if not isinstance(assessment_ids, list) or not 1 <= len(assessment_ids) <= 50:
         raise HTTPException(400, "Provide between 1 and 50 assessment IDs")
     if len(set(str(item) for item in assessment_ids)) != len(assessment_ids):
         raise HTTPException(400, "Duplicate assessment IDs are not allowed")
 
-    results = []
+    reviewed = []
+    pending = []
+    unavailable = []
     for assessment_id in assessment_ids:
         try:
             assessment = get_clinical_assessment(assessment_id)
         except HTTPException as exc:
             if exc.status_code == 404:
-                results.append({
+                unavailable.append({
                     "assessment_id": assessment_id,
                     "available": False,
                     "error": "Assessment not found",
@@ -1107,7 +1109,8 @@ def batch_assessment_overview(assessment_ids):
         intake = assessment.get("intake") or {}
         quality = assessment.get("intake_quality") or {}
         complaint = str(intake.get("chief_complaint") or "").strip()
-        results.append({
+        is_reviewed = assessment.get("assessment_status") == "reviewed"
+        item = {
             "assessment_id": assessment["id"],
             "available": True,
             "token_id": assessment["token_id"],
@@ -1118,15 +1121,41 @@ def batch_assessment_overview(assessment_ids):
             "intake_complete": bool(quality.get("complete")),
             "missing_information": quality.get("missing_information", []),
             "chief_complaint_excerpt": complaint[:240],
-            "requires_individual_clinician_review": True,
-        })
+            "triage_level": (
+                int(assessment["triage_level"])
+                if is_reviewed and assessment.get("triage_level") is not None
+                else None
+            ),
+            "department": assessment.get("department") if is_reviewed else None,
+            "red_flag_codes": (
+                assessment.get("red_flag_codes", []) if is_reviewed else []
+            ),
+            "priority_source": "clinician_review" if is_reviewed else None,
+            "requires_individual_clinician_review": not is_reviewed,
+        }
+        if is_reviewed:
+            reviewed.append(item)
+        else:
+            pending.append(item)
+
+    # Level 1 is the highest clinician-assigned urgency. Pending assessments
+    # are never assigned a level or mixed into the ranked clinical list.
+    reviewed.sort(key=lambda item: (
+        item["triage_level"] if item["triage_level"] is not None else 6,
+        0 if item["red_flag_codes"] else 1,
+        item["token_number"],
+    ))
+    pending.sort(key=lambda item: (item["created_at"], item["token_number"]))
 
     return {
-        "count": len(results),
-        "items": results,
+        "count": len(reviewed) + len(pending) + len(unavailable),
+        "reviewed_priority_order": reviewed,
+        "awaiting_clinician_review": pending,
+        "unavailable": unavailable,
         "clinical_decisions_made": False,
         "message": (
-            "Batch overview only. No triage level, diagnosis, department, "
-            "or treatment decision is generated or applied."
+            "Ranked items use only clinician-confirmed triage levels (Level 1 is "
+            "highest urgency). Pending assessments are shown separately and are "
+            "not ranked. This board does not diagnose or make clinical decisions."
         ),
     }
