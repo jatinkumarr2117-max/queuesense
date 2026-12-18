@@ -184,6 +184,11 @@ class ClinicalReview(BaseModel):
 
 
 
+class ClinicalAlertAcknowledge(BaseModel):
+    assessment_id: str = Field(min_length=1, max_length=100)
+    alert_code: str = Field(min_length=1, max_length=80)
+
+
 class BatchAssessmentRequest(BaseModel):
     assessment_ids: list[str | int] = Field(min_length=1, max_length=50)
 
@@ -704,6 +709,28 @@ async def clinical_slip_extract_structured(
 def clinician_me(authorization: str | None = Header(default=None)):
     session = require_role(authorization, {"clinician", "admin"})
     return {"role": session["role"]}
+
+
+
+
+
+@app.get("/clinician/alerts")
+def clinician_alerts(
+    authorization: str | None = Header(default=None)
+):
+    require_role(authorization, {"clinician", "admin"})
+    return services.clinical_alert_feed()
+
+
+@app.post("/clinician/alerts/acknowledge")
+def clinician_alert_acknowledge(
+    body: ClinicalAlertAcknowledge,
+    authorization: str | None = Header(default=None)
+):
+    session = require_role(authorization, {"clinician", "admin"})
+    return services.acknowledge_clinical_alert(
+        body.assessment_id, body.alert_code, session["role"]
+    )
 
 
 @app.get("/clinician/assessments")
