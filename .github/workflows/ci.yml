@@ -55,7 +55,8 @@ jobs:
       run:
         working-directory: .
     env:
-      PYTHONPATH: ml
+      # Include the repository root for web.baseline imports and ml for ML package imports.
+      PYTHONPATH: .:ml
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
