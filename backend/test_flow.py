@@ -331,6 +331,30 @@ def test_http_api_end_to_end(database, monkeypatch):
         assert queue.status_code == 200
         assert queue.json()["tokens"][0]["triage_level"] == 2
 
+        capacity = client.get(
+            "/operations/capacity/govt-hospital-hyderabad",
+            headers=staff_headers,
+        )
+        assert capacity.status_code == 200
+        assert capacity.json()["waiting"] == 0
+        assert capacity.json()["serving"] == 0
+
+        scenario = client.post(
+            "/operations/simulate/govt-hospital-hyderabad",
+            headers=staff_headers,
+            json={
+                "horizon_minutes": 60,
+                "counters": 5,
+                "avg_service_min": 15,
+                "arrival_rate_per_hour": 10,
+                "surge_factor": 2,
+                "break_minutes": 0,
+            },
+        )
+        assert scenario.status_code == 200
+        assert scenario.json()["simulation_only"] is True
+        assert scenario.json()["live_queue_modified"] is False
+
         called = client.post(
             "/call-next/govt-hospital-hyderabad", headers=staff_headers
         )
