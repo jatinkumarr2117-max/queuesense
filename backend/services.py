@@ -245,7 +245,7 @@ def staff_queue(venue_id):
                 CASE t.status WHEN 'serving' THEN 0 ELSE 1 END,
                 CASE
                     WHEN ca.assessment_status = 'reviewed'
-                    THEN ca.triage_level
+                    THEN CAST(ca.triage_level AS INTEGER)
                     ELSE 6
                 END ASC,
                 t.priority DESC,
@@ -274,7 +274,7 @@ def customer_status(token_id):
                 COALESCE((
                     SELECT CASE
                         WHEN a.assessment_status = 'reviewed'
-                        THEN a.triage_level
+                        THEN CAST(a.triage_level AS INTEGER)
                         ELSE 6
                     END
                     FROM clinical_assessments a
@@ -302,7 +302,7 @@ def customer_status(token_id):
                 COALESCE((
                     SELECT CASE
                         WHEN a.assessment_status = 'reviewed'
-                        THEN a.triage_level
+                        THEN CAST(a.triage_level AS INTEGER)
                         ELSE 6
                     END
                     FROM clinical_assessments a
@@ -497,7 +497,7 @@ def call_next(venue_id):
                 COALESCE((
                     SELECT CASE
                         WHEN a.assessment_status = 'reviewed'
-                        THEN a.triage_level
+                        THEN CAST(a.triage_level AS INTEGER)
                         ELSE 6
                     END
                     FROM clinical_assessments a
