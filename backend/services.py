@@ -856,7 +856,7 @@ def get_clinical_assessment(assessment_id):
 
 def review_clinical_assessment(
     assessment_id, triage_level, department, red_flag_codes,
-    reviewer_note, override_reason, actor_role
+    reviewer_note, override_reason, actor_role, model_suggestion=None
 ):
     if triage_level not in (1, 2, 3, 4, 5):
         raise HTTPException(400, "Triage level must be between 1 and 5")
@@ -909,6 +909,7 @@ def review_clinical_assessment(
             "red_flag_codes": flags,
             "reviewer_note": reviewer_note,
             "override_reason": override_reason,
+            "model_suggestion": model_suggestion,
         }
         previous = row["triage_level"]
         if previous == "ABSTAIN":
