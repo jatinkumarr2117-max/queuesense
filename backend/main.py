@@ -195,6 +195,13 @@ class ObservationRequest(BaseModel):
     staff_concern: bool = False
     concern_note: str = Field(default="", max_length=1000)
 
+class ClinicalReassessment(BaseModel):
+    triage_level: int = Field(ge=1, le=5)
+    department: str = Field(min_length=1, max_length=100)
+    red_flag_codes: list[str] = Field(default_factory=list, max_length=30)
+    reviewer_note: str = Field(default="", max_length=2000)
+    reason: str = Field(min_length=1, max_length=1000)
+
 
 class BatchAssessmentRequest(BaseModel):
     assessment_ids: list[str | int] = Field(min_length=1, max_length=50)
@@ -870,6 +877,24 @@ def clinician_assessment_review(
         body.override_reason,
         session["role"],
         body.model_suggestion
+    )
+
+
+@app.post("/clinician/assessments/{assessment_id}/reassess")
+def clinician_assessment_reassess(
+    assessment_id: str,
+    body: ClinicalReassessment,
+    authorization: str | None = Header(default=None)
+):
+    session = require_role(authorization, {"clinician", "admin"})
+    return services.reassess_clinical_assessment(
+        assessment_id,
+        body.triage_level,
+        body.department,
+        body.red_flag_codes,
+        body.reviewer_note,
+        body.reason,
+        session["role"],
     )
 
 

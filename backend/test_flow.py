@@ -111,6 +111,48 @@ def test_pending_intake_is_not_misrepresented_as_triaged(database):
     assert item["triage_level"] is None
 
 
+def test_clinician_reassessment_updates_live_queue_priority_and_audit(database):
+    first = register("Reassessment Patient", "9990001491")
+    second = register("Other Department Patient", "9990001492")
+    submit_and_review(first, 4, "General Medicine")
+    submit_and_review(second, 3, "Orthopaedics")
+
+    target = next(
+        item for item in services.list_clinical_assessments("reviewed")
+        if item["token_number"] == first["number"]
+    )
+    updated = services.reassess_clinical_assessment(
+        target["id"],
+        1,
+        "Emergency/Casualty",
+        ["RF_CHEST_PAIN_CARDIAC"],
+        "New concern recorded during reassessment.",
+        "Clinician reassessed after reviewing new observations.",
+        "clinician",
+    )
+    assert updated["triage_level"] == 1
+    assert updated["department"] == "Emergency/Casualty"
+
+    called = services.call_next("govt-hospital-hyderabad")
+    assert called["called"]["id"] == first["token_id"]
+    audit = services.clinical_assessment_audit(target["id"])
+    assert any(event["action"] == "clinician_reassessed" for event in audit)
+
+
+def test_clinician_reassessment_requires_a_reason(database):
+    patient = register("Reassessment Reason Patient", "9990001493")
+    submit_and_review(patient, 4)
+    target = next(
+        item for item in services.list_clinical_assessments("reviewed")
+        if item["token_number"] == patient["number"]
+    )
+    with pytest.raises(Exception) as exc:
+        services.reassess_clinical_assessment(
+            target["id"], 3, "General Medicine", [], "", "", "clinician"
+        )
+    assert getattr(exc.value, "status_code", None) == 400
+
+
 def test_customer_wait_position_matches_clinical_priority(database):
     routine = register("Routine Patient", "9990001005")
     urgent = register("Urgent Patient", "9990001006")

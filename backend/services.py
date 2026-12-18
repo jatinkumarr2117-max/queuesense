@@ -1035,6 +1035,110 @@ def review_clinical_assessment(
     }
 
 
+def reassess_clinical_assessment(
+    assessment_id, triage_level, department, red_flag_codes,
+    reviewer_note, reason, actor_role
+):
+    if triage_level not in (1, 2, 3, 4, 5):
+        raise HTTPException(400, "Triage level must be between 1 and 5")
+    department = str(department or "").strip()
+    if not department or len(department) > 100:
+        raise HTTPException(400, "A valid department is required")
+    reviewer_note = str(reviewer_note or "").strip()
+    reason = str(reason or "").strip()
+    if not reason:
+        raise HTTPException(400, "A reason is required for reassessment")
+    if len(reviewer_note) > 2000 or len(reason) > 1000:
+        raise HTTPException(400, "Reassessment text is too long")
+
+    flags = sorted(set(
+        str(value).strip().upper()
+        for value in (red_flag_codes or [])
+        if str(value).strip()
+    ))
+    if len(flags) > 30:
+        raise HTTPException(400, "Too many red-flag codes")
+
+    with connect(immediate=True) as connection:
+        row = connection.execute(
+            "SELECT * FROM clinical_assessments WHERE id=?",
+            (assessment_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(404, "Assessment not found")
+        if row["assessment_status"] != "reviewed":
+            raise HTTPException(409, "Only a previously reviewed assessment can be reassessed")
+
+        token = connection.execute(
+            "SELECT venue_id, status FROM tokens WHERE id=?",
+            (row["token_id"],),
+        ).fetchone()
+        if not token or token["status"] not in {"waiting", "serving"}:
+            raise HTTPException(409, "Only active waiting or serving patients can be reassessed")
+
+        previous_level = row["triage_level"]
+        if str(previous_level or "").isdigit():
+            previous_level = int(previous_level)
+        else:
+            previous_level = None
+        previous_department = row["department"]
+        timestamp = now()
+        columns = table_columns(connection, "clinical_assessments")
+        values = {
+            "assessment_status": "reviewed",
+            "triage_level": triage_level,
+            "department": department,
+            "red_flag_codes": json.dumps(flags),
+            "reviewer_role": actor_role,
+            "reviewer_note": reviewer_note,
+            "override_reason": reason,
+            "reviewed_by": actor_role,
+            "reviewed_at": timestamp,
+            "updated_at": timestamp,
+        }
+        fields = [field for field in values if field in columns]
+        assignments = ", ".join(field + "=?" for field in fields)
+        connection.execute(
+            "UPDATE clinical_assessments SET " + assignments + " WHERE id=?",
+            [values[field] for field in fields] + [assessment_id],
+        )
+        write_clinical_audit(
+            connection,
+            assessment_id,
+            "clinician_reassessed",
+            actor_role,
+            {
+                "previous_department": previous_department,
+                "new_department": department,
+                "previous_triage_level": previous_level,
+                "new_triage_level": triage_level,
+                "red_flag_codes": flags,
+                "reviewer_note": reviewer_note,
+                "reason": reason,
+            },
+            timestamp,
+            previous_triage_level=previous_level,
+            new_triage_level=triage_level,
+        )
+        add_message(
+            connection,
+            row["token_id"],
+            token["venue_id"],
+            "A clinician has updated your assessment and department assignment.",
+            "info",
+        )
+
+    return {
+        "assessment_id": assessment_id,
+        "assessment_status": "reviewed",
+        "triage_level": triage_level,
+        "department": department,
+        "red_flag_codes": flags,
+        "reassessed_at": timestamp,
+        "message": "Clinician reassessment saved. The active queue will use the updated clinician-confirmed priority.",
+    }
+
+
 def clinical_assessment_audit(assessment_id):
     with connect() as c:
         exists = c.execute(
