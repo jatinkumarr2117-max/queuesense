@@ -561,7 +561,9 @@ function CapacityPage({venueId,loggedIn}:{venueId:string;loggedIn:boolean}) {
   const [simulation,setSimulation]=useState<CapacitySimulation|null>(null)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
-  const load=async()=>{if(!venueId||!loggedIn)return;setBusy(true);setError('');try{const r=await api.get<CapacitySnapshot>('/operations/capacity/'+encodeURIComponent(venueId));setSnapshot(r.data)}catch(e){setError(errorMessage(e))}finally{setBusy(false)}}
+  const alerts = Array.isArray(snapshot?.alerts) ? snapshot.alerts : []
+  const departments = Array.isArray(snapshot?.departments) ? snapshot.departments : []
+  const load=async()=>{if(!venueId||!loggedIn)return;setBusy(true);setError('');try{const r=await api.get<CapacitySnapshot>('/operations/capacity/'+encodeURIComponent(venueId));setSnapshot(r.data && typeof r.data === 'object' ? r.data : null)}catch(e){setError(errorMessage(e))}finally{setBusy(false)}}
   useEffect(()=>{setSnapshot(null);setSimulation(null);void load()},[venueId,loggedIn])
   const runSimulation=async(e:FormEvent)=>{e.preventDefault();if(!venueId)return;setBusy(true);setError('');try{const r=await api.post<CapacitySimulation>('/operations/simulate/'+encodeURIComponent(venueId),scenario);setSimulation(r.data)}catch(e){setError(errorMessage(e))}finally{setBusy(false)}}
   if(!loggedIn)return <section className="panel"><p className="empty-inline">Staff or administrator sign-in is required. Open Patient Queue to authenticate before viewing operational capacity.</p></section>
@@ -572,9 +574,9 @@ function CapacityPage({venueId,loggedIn}:{venueId:string;loggedIn:boolean}) {
     </section>
     <section className="panel">
       <div className="panel-header"><div><div className="panel-title"><Activity size={19}/><h3>Capacity monitor</h3></div><p>{snapshot?.venue_name||'Hospital'} · {snapshot?.configured_counters??'—'} configured counters · {snapshot?.service_sample_count??0} completed service samples</p></div><button className="secondary-button" onClick={()=>void load()} disabled={busy}><RefreshCw size={15}/>Refresh</button></div>
-      {snapshot?.alerts.length? snapshot.alerts.map(a=><div className={'notice-banner '+(a.level==='warning'?'warning-banner':'')} key={a.code}><AlertCircle size={17}/>{a.message}</div>):<p className="empty-inline">No operational congestion rules are currently triggered.</p>}
+      {alerts.length ? alerts.map(a=><div className={'notice-banner '+(a.level==='warning'?'warning-banner':'')} key={a.code}><AlertCircle size={17}/>{a.message}</div>) : <p className="empty-inline">No operational congestion rules are currently triggered.</p>}
       <h4>Department workload and estimated waits</h4>
-      {snapshot?.departments.length?<div className="table-wrap"><table className="queue-table"><thead><tr><th>Department</th><th>Waiting</th><th>Serving</th><th>Estimated wait</th><th>Confidence</th></tr></thead><tbody>{snapshot.departments.map(d=><tr key={d.department}><td>{d.department}</td><td>{d.waiting}</td><td>{d.serving}</td><td>{d.estimated_wait_min} min ({d.wait_range_min[0]}–{d.wait_range_min[1]} min)</td><td>{d.confidence}</td></tr>)}</tbody></table></div>:<p className="empty-inline">No active department workload.</p>}
+      {departments.length ? <div className="table-wrap"><table className="queue-table"><thead><tr><th>Department</th><th>Waiting</th><th>Serving</th><th>Estimated wait</th><th>Confidence</th></tr></thead><tbody>{departments.map(d=><tr key={d.department}><td>{d.department}</td><td>{d.waiting}</td><td>{d.serving}</td><td>{d.estimated_wait_min} min ({Array.isArray(d.wait_range_min) && d.wait_range_min.length >= 2 ? `${d.wait_range_min[0]}–${d.wait_range_min[1]}` : 'range unavailable'} min)</td><td>{d.confidence}</td></tr>)}</tbody></table></div> : <p className="empty-inline">No active department workload.</p>}
       <p className="muted-note">{snapshot?.forecast_disclaimer||'Wait estimates are operational planning ranges, not guaranteed appointment times.'} Estimates use a venue fallback until at least three completed service samples are available; confidence remains low with fewer than ten samples.</p>
     </section>
     <section className="panel form-panel">
