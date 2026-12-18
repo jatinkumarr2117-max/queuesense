@@ -1159,3 +1159,129 @@ def batch_assessment_overview(assessment_ids):
             "not ranked. This board does not diagnose or make clinical decisions."
         ),
     }
+
+
+
+def clinical_alert_feed():
+    """Return a bounded clinician-only alert feed derived from stored assessments."""
+    with connect() as c:
+        rows = c.execute(
+            """
+            SELECT a.id, a.token_id, a.assessment_status, a.triage_level,
+                   a.red_flag_codes, a.created_at, a.updated_at,
+                   t.number AS token_number, t.name AS patient_name
+            FROM clinical_assessments a
+            JOIN tokens t ON t.id=a.token_id
+            ORDER BY a.updated_at DESC
+            LIMIT 200
+            """
+        ).fetchall()
+        audit_columns = table_columns(c, "clinical_assessment_audit")
+        acknowledged = set()
+        if {"actor_role", "details_json"}.issubset(audit_columns):
+            events = c.execute(
+                """
+                SELECT assessment_id, details_json
+                FROM clinical_assessment_audit
+                WHERE action='clinical_alert_acknowledged'
+                ORDER BY id DESC LIMIT 1000
+                """
+            ).fetchall()
+            for event in events:
+                try:
+                    details = json.loads(event["details_json"] or "{}")
+                    acknowledged.add((event["assessment_id"], details.get("alert_code")))
+                except (TypeError, ValueError):
+                    continue
+
+    alerts = []
+    for row in rows:
+        item = dict(row)
+        if item["assessment_status"] != "reviewed":
+            code = "PENDING_CLINICIAN_REVIEW"
+            alerts.append({
+                "alert_id": item["id"] + ":" + code,
+                "assessment_id": item["id"],
+                "alert_code": code,
+                "severity": "review",
+                "title": "Clinical review required",
+                "message": "This intake is awaiting an individual clinician assessment.",
+                "token_number": item["token_number"],
+                "patient_name": item["patient_name"],
+                "created_at": item["created_at"],
+                "acknowledged": (item["id"], code) in acknowledged,
+            })
+            continue
+
+        flags = json.loads(item.get("red_flag_codes") or "[]")
+        for flag in flags:
+            code = str(flag).strip().upper()
+            if not code:
+                continue
+            alerts.append({
+                "alert_id": item["id"] + ":" + code,
+                "assessment_id": item["id"],
+                "alert_code": code,
+                "severity": "urgent",
+                "title": "Clinician-recorded red flag",
+                "message": "A clinician-recorded red flag requires attention under hospital protocol.",
+                "token_number": item["token_number"],
+                "patient_name": item["patient_name"],
+                "created_at": item["updated_at"],
+                "acknowledged": (item["id"], code) in acknowledged,
+            })
+
+    alerts.sort(key=lambda alert: (
+        alert["acknowledged"],
+        0 if alert["severity"] == "urgent" else 1,
+        alert["created_at"],
+    ))
+    return {
+        "count": len(alerts),
+        "unacknowledged_count": sum(not item["acknowledged"] for item in alerts),
+        "items": alerts[:100],
+        "source": "stored_clinician_assessments",
+        "clinical_decisions_made": False,
+    }
+
+
+def acknowledge_clinical_alert(assessment_id, alert_code, actor_role):
+    code = str(alert_code or "").strip().upper()
+    if not code or len(code) > 80:
+        raise HTTPException(400, "A valid alert code is required")
+    assessment = get_clinical_assessment(assessment_id)
+    if code == "PENDING_CLINICIAN_REVIEW":
+        if assessment.get("assessment_status") == "reviewed":
+            raise HTTPException(409, "This assessment has already been reviewed")
+    else:
+        if assessment.get("assessment_status") != "reviewed":
+            raise HTTPException(409, "Red-flag alerts require a reviewed assessment")
+        if code not in assessment.get("red_flag_codes", []):
+            raise HTTPException(404, "Alert is no longer present on this assessment")
+
+    with connect(immediate=True) as c:
+        columns = table_columns(c, "clinical_assessment_audit")
+        if not {"actor_role", "details_json"}.issubset(columns):
+            raise HTTPException(
+                409,
+                "This database schema does not support detailed alert acknowledgement audit"
+            )
+        existing = c.execute(
+            """
+            SELECT details_json FROM clinical_assessment_audit
+            WHERE assessment_id=? AND action='clinical_alert_acknowledged'
+            ORDER BY id DESC
+            """,
+            (assessment_id,)
+        ).fetchall()
+        for row in existing:
+            try:
+                if json.loads(row["details_json"] or "{}").get("alert_code") == code:
+                    return {"acknowledged": True, "already_acknowledged": True}
+            except (TypeError, ValueError):
+                continue
+        write_clinical_audit(
+            c, assessment_id, "clinical_alert_acknowledged", actor_role,
+            {"alert_code": code}, now()
+        )
+    return {"acknowledged": True, "already_acknowledged": False}
