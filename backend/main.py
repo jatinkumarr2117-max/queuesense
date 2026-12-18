@@ -80,7 +80,7 @@ origins = [
     item.strip()
     for item in os.getenv(
         "QS_CORS_ORIGINS",
-        "http://127.0.0.1:8000,http://localhost:8000"
+        "http://127.0.0.1:8000,http://localhost:8000,http://127.0.0.1:5173,http://localhost:5173"
     ).split(",")
     if item.strip()
 ]
@@ -639,14 +639,14 @@ def clinician_assessment_audit(
 
 
 # -------------------------
-# FRONTEND
+# PRODUCTION FRONTEND
 # -------------------------
-
-app.mount(
-    "/",
-    StaticFiles(
-        directory=str(ROOT / "web"),
-        html=True
-    ),
-    name="web"
-)
+# Vite serves the frontend during development. Build with `npm run build`
+# before deployment; only the generated distribution is mounted here.
+FRONTEND_DIST = ROOT / "web" / "frontend" / "dist"
+if FRONTEND_DIST.is_dir():
+    app.mount(
+        "/",
+        StaticFiles(directory=str(FRONTEND_DIST), html=True),
+        name="web"
+    )
