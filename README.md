@@ -70,15 +70,18 @@ The backend serves web/frontend/dist when that build directory exists.
 From the repository root:
 
 ```powershell
-$env:PYTHONPATH="$PWD\backend"
-pip install pytest
-pytest backend\test_flow.py -q
-cd web\frontend
+$env:PYTHONPATH="$PWD\\backend"
+pip install -r backend\\requirements-dev.txt
+pytest backend\\test_flow.py -q
+pip install -r ml\\requirements.txt
+$env:PYTHONPATH="$PWD\\ml"
+pytest ml\\test_model.py -q
+cd web\\frontend
 npm ci
 npm run build
 ```
 
-GitHub Actions runs the backend workflow tests and frontend TypeScript/Vite production build on pushes and pull requests.
+GitHub Actions runs backend API/workflow tests, ML wait-time and synthetic triage tests, the npm security audit, and the frontend TypeScript/Vite production build on pushes and pull requests.
 
 ## Synthetic clinician-assist triage model
 
