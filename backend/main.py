@@ -1,6 +1,8 @@
 import os
 import time
 import asyncio
+import hmac
+import threading
 
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
@@ -20,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from dotenv import load_dotenv
 
-from db import init
+from db import init, connect
 from auth import (
     make_session,
     require_role,
@@ -36,28 +38,37 @@ ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
 attempts = defaultdict(deque)
+attempts_lock = threading.Lock()
 
 
 def rate_limit(request, bucket, limit=10, window=60):
-    ip = (
-        request.client.host
-        if request.client
-        else "unknown"
-    )
-
-    queue = attempts[(bucket, ip)]
+    ip = request.client.host if request.client else "unknown"
+    key = (bucket, ip)
     current = time.monotonic()
 
-    while queue and current - queue[0] > window:
-        queue.popleft()
+    # Keep the in-memory limiter bounded during long-running demos.
+    with attempts_lock:
+        queue = attempts[key]
+        while queue and current - queue[0] > window:
+            queue.popleft()
 
-    if len(queue) >= limit:
-        raise HTTPException(
-            429,
-            "Too many attempts. Wait one minute."
-        )
+        if len(queue) >= limit:
+            raise HTTPException(429, "Too many attempts. Wait one minute.")
 
-    queue.append(current)
+        queue.append(current)
+        if len(attempts) > 2048:
+            stale = [
+                item for item, events in attempts.items()
+                if not events or current - events[-1] > window
+            ]
+            for item in stale:
+                attempts.pop(item, None)
+
+        # Hard cap memory use even if many distinct client IPs appear at once.
+        if len(attempts) > 4096:
+            excess = len(attempts) - 4096
+            for item in list(attempts)[:excess]:
+                attempts.pop(item, None)
 
 
 @asynccontextmanager
@@ -69,6 +80,10 @@ async def lifespan(app):
     yield
 
     task.cancel()
+    try:
+        await task
+    except asyncio.CancelledError:
+        pass
 
 
 app = FastAPI(
@@ -95,6 +110,16 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Authorization", "Content-Type"]
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()"
+    return response
 
 
 # -------------------------
@@ -165,9 +190,17 @@ class ClinicalReview(BaseModel):
 
 @app.get("/health")
 def health():
+    """Liveness/readiness check: report healthy only when SQLite responds."""
+    try:
+        with connect() as connection:
+            connection.execute("SELECT 1").fetchone()
+    except Exception as exc:
+        raise HTTPException(503, "Database is unavailable") from exc
+
     return {
         "ok": True,
-        "service": "QueueSense"
+        "service": "QueueSense",
+        "database": "connected"
     }
 
 
@@ -200,7 +233,7 @@ def staff_login(
         ""
     )
 
-    if not expected or body.password != expected:
+    if not expected or not hmac.compare_digest(body.password.encode('utf-8'), expected.encode('utf-8')):
         raise HTTPException(
             401,
             "Incorrect staff password or staff password is not configured"
@@ -233,7 +266,7 @@ def admin_login(
         ""
     )
 
-    if not expected or body.password != expected:
+    if not expected or not hmac.compare_digest(body.password.encode('utf-8'), expected.encode('utf-8')):
         raise HTTPException(
             401,
             "Incorrect admin password or admin password is not configured"
@@ -538,7 +571,7 @@ def reset(
     raise HTTPException(
         403,
         "Destructive reset is disabled in this build. "
-        "Use normal token completion and 24-hour cleanup."
+        "Complete tokens through the normal workflow; retention is operator-managed."
     )
 
 
@@ -548,7 +581,7 @@ def reset(
 def clinician_login(body: Login, request: Request):
     rate_limit(request, "clinician-login", 5)
     expected = os.getenv("QS_CLINICIAN_PASSWORD", "")
-    if not expected or body.password != expected:
+    if not expected or not hmac.compare_digest(body.password.encode('utf-8'), expected.encode('utf-8')):
         raise HTTPException(401, "Clinician password is incorrect or not configured")
     return {
         "access_token": make_session("clinician"),

@@ -258,3 +258,12 @@ button:disabled {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Light luxury global palette and accessible defaults */
+:root { color: #20352c; background: #f5f3eb; color-scheme: light; --background:#f5f3eb; --sidebar:#123c30; --surface:#fffefa; --surface-hover:#f1f5ed; --border:#dfe6da; --emerald:#176b50; --mint:#a9cbb5; --champagne:#b28a4a; --text:#20352c; --muted:#718078; --danger:#b84e43; --success:#287653; }
+html, body { background:#f5f3eb; color:#20352c; }
+body { background: radial-gradient(ellipse at 80% 0%,#e8eee3 0,transparent 38%),#f5f3eb; }
+h1,h2,h3,h4,h5,h6 { color:#203d30; }
+a { color:#267653; }
+a:hover { color:#174d38; }
+::selection { color:#173d30; background:#cfe2ce; }

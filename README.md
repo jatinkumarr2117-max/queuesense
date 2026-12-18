@@ -114,10 +114,21 @@ Open http://127.0.0.1:8001/docs to test the prediction endpoint. The API expects
 
 See .env.example. Staff, admin, and clinician passwords must be configured before those roles can sign in. QS_AUTH_SECRET must be a random value with at least 32 characters.
 
+## Operational resilience added for the hackathon build
+
+- Frontend polling is scheduled after each request completes, preventing overlapping refreshes; background polling pauses while the browser tab is hidden and refreshes when it becomes visible again.
+- API errors distinguish unreachable servers, timeouts, expired sessions, permission failures, and server-side failures so operators know when to refresh or sign in again.
+- The API health endpoint verifies a live SQLite query and returns a service-unavailable response when the database cannot be reached.
+- Login attempt tracking is synchronized within the process and prunes stale entries to avoid unbounded growth during long demos.
+- Baseline browser security headers are applied to API and served frontend responses.
+- CI runs read-only checks; it does not push lockfile changes back into a pull request branch.
+
 ## Important limitations
 
-- The clinician assigns triage level manually; no automated triage model is connected.
+- The optional synthetic triage assistant can provide a suggestion when its model artifact is present. It never assigns priority, diagnoses, or changes the queue by itself; a qualified clinician must independently assess and record the final review.
 - The LightGBM wait-time model was trained on synthetic simulation data. Its output must not be represented as a validated real-world hospital estimate.
 - Patient slip extraction accepts PDF, PNG and JPEG files in memory (5 MB / 5-page limit); compatible mobile browsers can open the rear camera directly from the slip input. Text-based PDFs work directly; scanned PDFs and images require the Tesseract OCR executable. OCR output is an editable draft and must be checked against the original. Uploaded files are not persisted.
-- The current shared-password role login is a prototype. Production requires individual accounts, secure password storage/identity provider integration, role governance, HTTPS, rate limiting at the edge, backups, monitoring, retention controls, and privacy/security review.
+- Staff, admin, and clinician authentication currently uses configured shared passwords and signed eight-hour role sessions. This is suitable only for a controlled demonstration. Production requires individual accounts, securely hashed credentials, identity-provider integration, role governance, HTTPS, distributed/edge rate limiting, managed backups, monitoring, retention controls, and privacy/security review.
+- Login throttling in this prototype is process-local. It protects a single demo process but is not a substitute for a shared rate-limit store or reverse-proxy controls in a multi-worker deployment.
+- The API readiness endpoint checks that SQLite can execute a query. It does not replace monitoring, backup verification, or disaster-recovery testing.
 - Validate queue rules and clinical workflows with hospital staff before any real-world deployment.

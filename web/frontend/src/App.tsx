@@ -60,6 +60,7 @@ function App() {
   const [delay, setDelay] = useState('0')
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [apiOnline, setApiOnline] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
@@ -101,15 +102,16 @@ function App() {
       await loadVenues()
       if (venueId) await loadQueue(venueId)
       if (activePatient) await loadPatient(activePatient)
-    } catch (e) { setError(errorMessage(e)) }
+      setApiOnline(true)
+    } catch (e) { setApiOnline(false); setError(errorMessage(e)) }
     finally { setLoading(false) }
   }, [loadVenues, loadQueue, loadPatient, venueId, activePatient])
 
   useEffect(() => {
     let alive = true
     api.get<Venue[]>('/venues')
-      .then(r => { if (alive) { const list = Array.isArray(r.data) ? r.data : []; setVenues(list); setVenueId(current => current || list[0]?.id || '') } })
-      .catch(e => { if (alive) setError(errorMessage(e)) })
+      .then(r => { if (alive) { const list = Array.isArray(r.data) ? r.data : []; setVenues(list); setVenueId(current => current || list[0]?.id || ''); setApiOnline(true) } })
+      .catch(e => { if (alive) { setApiOnline(false); setError(errorMessage(e)) } })
       .finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
   }, [])
@@ -117,7 +119,11 @@ function App() {
   useEffect(() => {
     if (!venueId) return
     let alive = true
+    let running = false
+    let timer: number | undefined
     const run = async () => {
+      if (!alive || running || document.visibilityState === 'hidden') return
+      running = true
       try {
         const pub = await api.get<QueueSummary>('/queue/' + encodeURIComponent(venueId))
         if (!alive) return
@@ -126,29 +132,62 @@ function App() {
           const staff = await api.get<StaffQueue>('/staff/queue/' + encodeURIComponent(venueId))
           if (alive) setStaffQueue(staff.data)
         } else setStaffQueue(null)
-      } catch (e) { if (alive) setError(errorMessage(e)) }
+        if (alive) setApiOnline(true)
+      } catch (e) { if (alive) { setApiOnline(false); setError(errorMessage(e)) } }
+      finally {
+        running = false
+        if (alive) timer = window.setTimeout(run, 15000)
+      }
     }
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && !running) {
+        if (timer !== undefined) window.clearTimeout(timer)
+        void run()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
     void run()
-    const timer = window.setInterval(run, 15000)
-    return () => { alive = false; window.clearInterval(timer) }
+    return () => {
+      alive = false
+      if (timer !== undefined) window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
   }, [venueId, staffToken])
 
   useEffect(() => {
     if (!activePatient) return
     let alive = true
+    let running = false
+    let timer: number | undefined
     const run = async () => {
+      if (!alive || running || document.visibilityState === 'hidden') return
+      running = true
       try {
         const headers = { Authorization: 'Bearer ' + activePatient.accessKey }
         const [s, m] = await Promise.all([
           api.get<PatientStatus>('/status/' + encodeURIComponent(activePatient.tokenId), { headers }),
           api.get<Message[]>('/messages/' + encodeURIComponent(activePatient.tokenId), { headers }),
         ])
-        if (alive) { setPatientStatus(s.data); setMessages(Array.isArray(m.data) ? m.data : []) }
-      } catch (e) { if (alive) setError(errorMessage(e)) }
+        if (alive) { setPatientStatus(s.data); setMessages(Array.isArray(m.data) ? m.data : []); setApiOnline(true) }
+      } catch (e) { if (alive) { setApiOnline(false); setError(errorMessage(e)) } }
+      finally {
+        running = false
+        if (alive) timer = window.setTimeout(run, 15000)
+      }
     }
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && !running) {
+        if (timer !== undefined) window.clearTimeout(timer)
+        void run()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
     void run()
-    const timer = window.setInterval(run, 15000)
-    return () => { alive = false; window.clearInterval(timer) }
+    return () => {
+      alive = false
+      if (timer !== undefined) window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
   }, [activePatient])
 
   const navigate = (next: Page) => { setPage(next); setSidebarOpen(false); setError(''); setSuccess('') }
@@ -275,7 +314,7 @@ function App() {
       <main className="main-area">
         <header className="topbar">
           <div className="topbar-left"><button className="menu-button" onClick={() => setSidebarOpen(true)} aria-label="Open navigation"><Menu size={22} /></button><div className="breadcrumb"><span>Workspace</span><span className="breadcrumb-divider">/</span><strong>{page}</strong></div></div>
-          <div className="topbar-right"><div className="system-status"><span className="status-dot" />{loading ? 'Connecting' : 'API connected'}</div><button className="icon-button" onClick={() => void refreshAll()} title="Refresh" aria-label="Refresh"><RefreshCw size={18} /></button><div className="topbar-date"><Building2 size={16} /><span>{selectedVenue?.name || 'QueueSense'}</span></div></div>
+          <div className="topbar-right"><div className="system-status"><span className={'status-dot' + (apiOnline ? '' : ' offline')} />{loading ? 'Connecting' : apiOnline ? 'API connected' : 'API unavailable'}</div><button className="icon-button" onClick={() => void refreshAll()} title="Refresh" aria-label="Refresh"><RefreshCw size={18} /></button><div className="topbar-date"><Building2 size={16} /><span>{selectedVenue?.name || 'QueueSense'}</span></div></div>
         </header>
         <div className="page-content">
           <div className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line" />CLINICAL OPERATIONS</div><h2>{page}</h2><p>{descriptions[page]}</p></div><div className="heading-actions"><select className="venue-select" value={venueId} onChange={e => setVenueId(e.target.value)} aria-label="Select venue">{venues.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}</select></div></div>
