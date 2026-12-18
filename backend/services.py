@@ -190,34 +190,6 @@ def public_queue(venue_id):
             (venue_id,)
         ).fetchone()["n"]
 
-        pending_review_count = c.execute(
-            """
-            SELECT COUNT(*) AS n
-            FROM tokens t
-            JOIN clinical_assessments a
-              ON a.id = (
-                  SELECT latest.id
-                  FROM clinical_assessments latest
-                  WHERE latest.token_id = t.id
-                  ORDER BY latest.created_at DESC
-                  LIMIT 1
-              )
-            WHERE t.venue_id=?
-              AND t.status='waiting'
-              AND a.assessment_status='pending_review'
-            """,
-            (venue_id,)
-        ).fetchone()["n"]
-        if pending_review_count:
-            return {
-                "called": None,
-                "pending_reviews": pending_review_count,
-                "message": (
-                    f"{pending_review_count} patient(s) are awaiting clinician review. "
-                    "Complete clinical review before calling the next patient."
-                )
-            }
-
         serving = c.execute(
             """
             SELECT COUNT(*) AS n
@@ -530,6 +502,34 @@ def call_next(venue_id):
 
         if not venue:
             raise HTTPException(404, "Venue not found")
+
+        pending_review_count = c.execute(
+            """
+            SELECT COUNT(*) AS n
+            FROM tokens t
+            JOIN clinical_assessments a
+              ON a.id = (
+                  SELECT latest.id
+                  FROM clinical_assessments latest
+                  WHERE latest.token_id = t.id
+                  ORDER BY latest.created_at DESC
+                  LIMIT 1
+              )
+            WHERE t.venue_id=?
+              AND t.status='waiting'
+              AND a.assessment_status='pending_review'
+            """,
+            (venue_id,)
+        ).fetchone()["n"]
+        if pending_review_count:
+            return {
+                "called": None,
+                "pending_reviews": pending_review_count,
+                "message": (
+                    f"{pending_review_count} patient(s) are awaiting clinician review. "
+                    "Complete clinical review before calling the next patient."
+                )
+            }
 
         serving = c.execute(
             """
