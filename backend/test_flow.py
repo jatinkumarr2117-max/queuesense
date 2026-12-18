@@ -206,3 +206,101 @@ def test_legacy_integer_id_database_remains_compatible(database):
     called = services.call_next("clinic-raman")
     assert called["called"]["id"] == urgent["token_id"]
 
+
+
+def test_http_api_end_to_end(database, monkeypatch):
+    monkeypatch.setenv("QS_AUTH_SECRET", "ci-secret-value-that-is-long-enough-for-hmac")
+    monkeypatch.setenv("QS_STAFF_PASSWORD", "test-staff-password")
+    monkeypatch.setenv("QS_ADMIN_PASSWORD", "test-admin-password")
+    monkeypatch.setenv("QS_CLINICIAN_PASSWORD", "test-clinician-password")
+
+    from fastapi.testclient import TestClient
+    import main
+
+    with TestClient(main.app) as client:
+        assert client.get("/health").status_code == 200
+
+        joined = client.post(
+            "/join",
+            json={
+                "venue_id": "clinic-raman",
+                "name": "API Workflow Patient",
+                "phone": "9990001010",
+                "priority": False,
+                "travel_min": 10,
+            },
+        )
+        assert joined.status_code == 200
+        patient = joined.json()
+        patient_headers = {"Authorization": "Bearer " + patient["access_key"]}
+
+        intake = client.post(
+            f"/clinical/intake/{patient['token_id']}",
+            headers=patient_headers,
+            json={
+                "chief_complaint": "Synthetic API test complaint",
+                "symptoms": "Synthetic test symptoms",
+                "vital_signs": {"spo2_pct": 98},
+            },
+        )
+        assert intake.status_code == 200
+
+        clinician_login = client.post(
+            "/auth/clinician/login",
+            json={"password": "test-clinician-password"},
+        )
+        assert clinician_login.status_code == 200
+        clinician_headers = {
+            "Authorization": "Bearer " + clinician_login.json()["access_token"]
+        }
+
+        worklist = client.get(
+            "/clinician/assessments?status=pending_review",
+            headers=clinician_headers,
+        )
+        assert worklist.status_code == 200
+        assessment_id = worklist.json()[0]["id"]
+
+        reviewed = client.post(
+            f"/clinician/assessments/{assessment_id}/review",
+            headers=clinician_headers,
+            json={
+                "triage_level": 2,
+                "department": "Emergency/Casualty",
+                "red_flag_codes": ["RF_TEST"],
+                "reviewer_note": "Synthetic clinician review",
+                "override_reason": "",
+            },
+        )
+        assert reviewed.status_code == 200
+
+        staff_login = client.post(
+            "/auth/staff/login",
+            json={"password": "test-staff-password"},
+        )
+        assert staff_login.status_code == 200
+        staff_headers = {
+            "Authorization": "Bearer " + staff_login.json()["access_token"]
+        }
+
+        queue = client.get(
+            "/staff/queue/clinic-raman", headers=staff_headers
+        )
+        assert queue.status_code == 200
+        assert queue.json()["tokens"][0]["triage_level"] == 2
+
+        called = client.post(
+            "/call-next/clinic-raman", headers=staff_headers
+        )
+        assert called.status_code == 200
+        assert called.json()["called"]["id"] == patient["token_id"]
+
+        finished = client.post(
+            f"/finish/{patient['token_id']}", headers=staff_headers
+        )
+        assert finished.status_code == 200
+        status = client.get(
+            f"/status/{patient['token_id']}", headers=patient_headers
+        )
+        assert status.status_code == 200
+        assert status.json()["status"] == "done"
