@@ -26,121 +26,141 @@ def add_message(c, token_id, venue_id, text, kind="info"):
     )
 
 
+
+def table_columns(c, table_name):
+    return {
+        row["name"]
+        for row in c.execute(f"PRAGMA table_info({table_name})").fetchall()
+    }
+
+
+def _primary_key_info(c, table_name):
+    rows = c.execute(f"PRAGMA table_info({table_name})").fetchall()
+    return next((row for row in rows if row["pk"] == 1), None)
+
+
+def write_clinical_audit(
+    c, assessment_id, action, actor_role, details, created_at,
+    previous_triage_level=None, new_triage_level=None
+):
+    columns = table_columns(c, "clinical_assessment_audit")
+
+    if {"actor_role", "details_json"}.issubset(columns):
+        c.execute(
+            """
+            INSERT INTO clinical_assessment_audit(
+                assessment_id, action, actor_role, details_json, created_at
+            ) VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                assessment_id, action, actor_role,
+                json.dumps(details, ensure_ascii=False), created_at
+            )
+        )
+        return
+
+    # Backward compatibility for databases created by the earlier schema.
+    values = {
+        "assessment_id": assessment_id,
+        "action": action,
+        "clinician_id": actor_role,
+        "previous_triage_level": previous_triage_level,
+        "new_triage_level": new_triage_level,
+        "reason": (
+            details.get("override_reason")
+            or details.get("reviewer_note")
+            or json.dumps(details, ensure_ascii=False)
+        ),
+        "created_at": created_at,
+    }
+    fields = [key for key in values if key in columns]
+    if not fields:
+        raise RuntimeError("Unsupported clinical assessment audit schema")
+    sql = (
+        "INSERT INTO clinical_assessment_audit ("
+        + ", ".join(fields)
+        + ") VALUES ("
+        + ", ".join("?" for _ in fields)
+        + ")"
+    )
+    c.execute(sql, [values[field] for field in fields])
+
+
 def join(venue_id, name, phone, priority=False, travel_min=15):
     name = name.strip()
     phone = phone.strip()
 
     if not 2 <= len(name) <= 60:
-        raise HTTPException(
-            400,
-            "Name must be 2-60 characters"
-        )
-
-    if (
-        not 7 <= len(phone) <= 15
-        or not phone.replace("+", "").isdigit()
-    ):
-        raise HTTPException(
-            400,
-            "Enter a valid phone number"
-        )
-
+        raise HTTPException(400, "Name must be 2-60 characters")
+    if not 7 <= len(phone) <= 15 or not phone.replace("+", "").isdigit():
+        raise HTTPException(400, "Enter a valid phone number")
     if not 0 <= travel_min <= 180:
-        raise HTTPException(
-            400,
-            "Travel time must be 0-180 minutes"
-        )
+        raise HTTPException(400, "Travel time must be 0-180 minutes")
 
-    # Generate a one-time customer access key.
     access_key = secrets.token_urlsafe(32)
-
-    # Store only the SHA-256 hash.
-    key_hash = hashlib.sha256(
-        access_key.encode()
-    ).hexdigest()
+    key_hash = hashlib.sha256(access_key.encode()).hexdigest()
 
     with connect(immediate=True) as c:
         venue = c.execute(
-            "SELECT * FROM venues WHERE id=?",
-            (venue_id,)
+            "SELECT * FROM venues WHERE id=?", (venue_id,)
         ).fetchone()
-
         if not venue:
             raise HTTPException(404, "Venue not found")
-
         if venue["status"] != "open":
-            raise HTTPException(
-                409,
-                "This venue is currently closed"
-            )
+            raise HTTPException(409, "This venue is currently closed")
 
         duplicate = c.execute(
             """
-            SELECT id
-            FROM tokens
-            WHERE venue_id=?
-            AND phone=?
-            AND status IN ('waiting', 'serving')
+            SELECT id FROM tokens
+            WHERE venue_id=? AND phone=?
+              AND status IN ('waiting', 'serving')
             """,
             (venue_id, phone)
         ).fetchone()
-
         if duplicate:
             raise HTTPException(
                 409,
-                "This phone number already has an active token "
-                "at this venue"
+                "This phone number already has an active token at this venue"
             )
 
         number = c.execute(
-            """
-            SELECT COALESCE(MAX(number), 0) + 1 AS n
-            FROM tokens
-            WHERE venue_id=?
-            """,
+            "SELECT COALESCE(MAX(number), 0) + 1 AS n FROM tokens WHERE venue_id=?",
             (venue_id,)
         ).fetchone()["n"]
 
-        # The schema defines tokens.id as TEXT PRIMARY KEY, so generate
-        # an explicit stable identifier rather than relying on rowid.
-        token_id = str(uuid.uuid4())
-        c.execute(
-            """
-            INSERT INTO tokens(
-                id, venue_id, number, name, phone,
-                priority, travel_min, status,
-                joined_at, access_key_hash
+        pk = _primary_key_info(c, "tokens")
+        if pk and str(pk["type"]).upper() == "INTEGER":
+            cursor = c.execute(
+                """
+                INSERT INTO tokens(
+                    venue_id, number, name, phone, priority, travel_min,
+                    status, joined_at, access_key_hash
+                ) VALUES (?, ?, ?, ?, ?, ?, 'waiting', ?, ?)
+                """,
+                (
+                    venue_id, number, name, phone, int(priority),
+                    travel_min, now(), key_hash
+                )
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'waiting', ?, ?)
-            """,
-            (
-                token_id,
-                venue_id,
-                number,
-                name,
-                phone,
-                int(priority),
-                travel_min,
-                now(),
-                key_hash
+            token_id = cursor.lastrowid
+        else:
+            token_id = str(uuid.uuid4())
+            c.execute(
+                """
+                INSERT INTO tokens(
+                    id, venue_id, number, name, phone, priority, travel_min,
+                    status, joined_at, access_key_hash
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, 'waiting', ?, ?)
+                """,
+                (
+                    token_id, venue_id, number, name, phone, int(priority),
+                    travel_min, now(), key_hash
+                )
             )
-        )
 
-        # Messages reference this stable token ID.
-        add_message(
-            c,
-            token_id,
-            venue_id,
-            "You joined the queue.",
-            "success"
-        )
+        add_message(c, token_id, venue_id, "You joined the queue.", "success")
 
-    return {
-        "token_id": token_id,
-        "access_key": access_key,
-        "number": number
-    }
-
+    return {"token_id": token_id, "access_key": access_key, "number": number}
 
 def venue_list():
     with connect() as c:
@@ -678,11 +698,11 @@ def run_queue_checks():
 # No automated triage level is generated by this service.
 # ---------------------------------------------------------------------------
 
+
 def create_clinical_intake(token_id, intake):
     with connect(immediate=True) as c:
         token = c.execute(
-            "SELECT id, venue_id FROM tokens WHERE id=?",
-            (token_id,)
+            "SELECT id, venue_id FROM tokens WHERE id=?", (token_id,)
         ).fetchone()
         if not token:
             raise HTTPException(404, "Patient token not found")
@@ -701,35 +721,62 @@ def create_clinical_intake(token_id, intake):
                 "This patient already has an intake awaiting clinician review"
             )
 
-        assessment_id = str(uuid.uuid4())
-        timestamp = now()
-        c.execute(
-            """
-            INSERT INTO clinical_assessments(
-                id, token_id, intake_json, assessment_status,
-                red_flag_codes, created_at, updated_at
-            ) VALUES (?, ?, ?, 'pending_review', '[]', ?, ?)
-            """,
+        columns = table_columns(c, "clinical_assessments")
+        pk = _primary_key_info(c, "clinical_assessments")
+        triage_meta = next(
             (
-                assessment_id,
-                token_id,
-                json.dumps(intake, ensure_ascii=False),
-                timestamp,
-                timestamp
-            )
+                row for row in c.execute(
+                    "PRAGMA table_info(clinical_assessments)"
+                ).fetchall()
+                if row["name"] == "triage_level"
+            ),
+            None
         )
-        c.execute(
-            """
-            INSERT INTO clinical_assessment_audit(
-                assessment_id, action, actor_role, details_json, created_at
-            ) VALUES (?, 'intake_submitted', 'patient', '{}', ?)
-            """,
-            (assessment_id, timestamp)
+        # Legacy databases require the explicit ABSTAIN sentinel; the current
+        # schema allows NULL. Neither value represents a clinical priority.
+        triage_value = "ABSTAIN" if triage_meta and triage_meta["notnull"] else None
+        timestamp = now()
+
+        values = {
+            "token_id": token_id,
+            "intake_json": json.dumps(intake, ensure_ascii=False),
+            "assessment_status": "pending_review",
+            "triage_level": triage_value,
+            "department": None,
+            "red_flag_codes": "[]",
+            "created_at": timestamp,
+            "updated_at": timestamp,
+        }
+        fields = [key for key in values if key in columns]
+
+        if pk and str(pk["type"]).upper() == "INTEGER":
+            cursor = c.execute(
+                "INSERT INTO clinical_assessments ("
+                + ", ".join(fields)
+                + ") VALUES ("
+                + ", ".join("?" for _ in fields)
+                + ")",
+                [values[field] for field in fields]
+            )
+            assessment_id = cursor.lastrowid
+        else:
+            assessment_id = str(uuid.uuid4())
+            values["id"] = assessment_id
+            fields = ["id"] + fields
+            c.execute(
+                "INSERT INTO clinical_assessments ("
+                + ", ".join(fields)
+                + ") VALUES ("
+                + ", ".join("?" for _ in fields)
+                + ")",
+                [values[field] for field in fields]
+            )
+
+        write_clinical_audit(
+            c, assessment_id, "intake_submitted", "patient", {}, timestamp
         )
         add_message(
-            c,
-            token_id,
-            token["venue_id"],
+            c, token_id, token["venue_id"],
             "Your clinical intake was submitted for clinician review.",
             "success"
         )
@@ -738,6 +785,7 @@ def create_clinical_intake(token_id, intake):
         "assessment_id": assessment_id,
         "token_id": token_id,
         "assessment_status": "pending_review",
+        "triage_level": None,
         "message": "Intake saved. A qualified clinician must assess the patient."
     }
 
@@ -757,7 +805,13 @@ def list_clinical_assessments(status="pending_review"):
             """,
             (status, status)
         ).fetchall()
-        return [dict(row) for row in rows]
+        result = [dict(row) for row in rows]
+        for item in result:
+            if item["assessment_status"] != "reviewed":
+                item["triage_level"] = None
+            elif item["triage_level"] is not None:
+                item["triage_level"] = int(item["triage_level"])
+        return result
 
 
 def get_clinical_assessment(assessment_id):
@@ -775,8 +829,12 @@ def get_clinical_assessment(assessment_id):
         if not row:
             raise HTTPException(404, "Assessment not found")
         result = dict(row)
-        result["intake"] = json.loads(result.pop("intake_json"))
-        result["red_flag_codes"] = json.loads(result["red_flag_codes"] or "[]")
+        result["intake"] = json.loads(result.pop("intake_json") or "{}")
+        result["red_flag_codes"] = json.loads(result.get("red_flag_codes") or "[]")
+        if result.get("assessment_status") != "reviewed":
+            result["triage_level"] = None
+        elif result.get("triage_level") is not None:
+            result["triage_level"] = int(result["triage_level"])
         return result
 
 
@@ -791,14 +849,17 @@ def review_clinical_assessment(
     if len(reviewer_note) > 2000 or len(override_reason) > 1000:
         raise HTTPException(400, "Review text is too long")
 
-    flags = sorted(set(str(x).strip().upper() for x in red_flag_codes if str(x).strip()))
+    flags = sorted(set(
+        str(x).strip().upper()
+        for x in red_flag_codes
+        if str(x).strip()
+    ))
     if len(flags) > 30:
         raise HTTPException(400, "Too many red-flag codes")
 
     with connect(immediate=True) as c:
         row = c.execute(
-            "SELECT * FROM clinical_assessments WHERE id=?",
-            (assessment_id,)
+            "SELECT * FROM clinical_assessments WHERE id=?", (assessment_id,)
         ).fetchone()
         if not row:
             raise HTTPException(404, "Assessment not found")
@@ -806,43 +867,46 @@ def review_clinical_assessment(
             raise HTTPException(409, "Assessment has already been reviewed")
 
         timestamp = now()
+        columns = table_columns(c, "clinical_assessments")
+        values = {
+            "assessment_status": "reviewed",
+            "triage_level": triage_level,
+            "department": department,
+            "red_flag_codes": json.dumps(flags),
+            "reviewer_role": actor_role,
+            "reviewer_note": reviewer_note,
+            "override_reason": override_reason,
+            "reviewed_by": actor_role,
+            "reviewed_at": timestamp,
+            "updated_at": timestamp,
+        }
+        fields = [key for key in values if key in columns]
+        assignments = ", ".join(field + "=?" for field in fields)
         c.execute(
-            """
-            UPDATE clinical_assessments
-            SET assessment_status='reviewed',
-                triage_level=?, department=?, red_flag_codes=?,
-                reviewer_role=?, reviewer_note=?, override_reason=?,
-                updated_at=?
-            WHERE id=?
-            """,
-            (
-                triage_level, department, json.dumps(flags),
-                actor_role, reviewer_note, override_reason,
-                timestamp, assessment_id
-            )
+            "UPDATE clinical_assessments SET " + assignments + " WHERE id=?",
+            [values[field] for field in fields] + [assessment_id]
         )
-        audit_details = {
+
+        details = {
             "triage_level": triage_level,
             "department": department,
             "red_flag_codes": flags,
             "reviewer_note": reviewer_note,
-            "override_reason": override_reason
+            "override_reason": override_reason,
         }
-        c.execute(
-            """
-            INSERT INTO clinical_assessment_audit(
-                assessment_id, action, actor_role, details_json, created_at
-            ) VALUES (?, 'clinician_reviewed', ?, ?, ?)
-            """,
-            (assessment_id, actor_role, json.dumps(audit_details), timestamp)
+        previous = row["triage_level"]
+        if previous == "ABSTAIN":
+            previous = None
+        write_clinical_audit(
+            c, assessment_id, "clinician_reviewed", actor_role, details,
+            timestamp, previous_triage_level=previous,
+            new_triage_level=triage_level
         )
+        token = c.execute(
+            "SELECT venue_id FROM tokens WHERE id=?", (row["token_id"],)
+        ).fetchone()
         add_message(
-            c,
-            row["token_id"],
-            c.execute(
-                "SELECT venue_id FROM tokens WHERE id=?",
-                (row["token_id"],)
-            ).fetchone()["venue_id"],
+            c, row["token_id"], token["venue_id"],
             "A clinician has completed review of your intake.",
             "success"
         )
@@ -860,23 +924,48 @@ def review_clinical_assessment(
 def clinical_assessment_audit(assessment_id):
     with connect() as c:
         exists = c.execute(
-            "SELECT id FROM clinical_assessments WHERE id=?",
-            (assessment_id,)
+            "SELECT id FROM clinical_assessments WHERE id=?", (assessment_id,)
         ).fetchone()
         if not exists:
             raise HTTPException(404, "Assessment not found")
+
+        columns = table_columns(c, "clinical_assessment_audit")
+        if {"actor_role", "details_json"}.issubset(columns):
+            rows = c.execute(
+                """
+                SELECT action, actor_role, details_json, created_at
+                FROM clinical_assessment_audit
+                WHERE assessment_id=? ORDER BY id
+                """,
+                (assessment_id,)
+            ).fetchall()
+            result = []
+            for row in rows:
+                item = dict(row)
+                item["details"] = json.loads(item.pop("details_json") or "{}")
+                result.append(item)
+            return result
+
         rows = c.execute(
             """
-            SELECT action, actor_role, details_json, created_at
+            SELECT action, clinician_id, previous_triage_level,
+                   new_triage_level, reason, created_at
             FROM clinical_assessment_audit
-            WHERE assessment_id=?
-            ORDER BY id
+            WHERE assessment_id=? ORDER BY id
             """,
             (assessment_id,)
         ).fetchall()
-        result = []
-        for row in rows:
-            item = dict(row)
-            item["details"] = json.loads(item.pop("details_json"))
-            result.append(item)
-        return result
+        return [
+            {
+                "action": row["action"],
+                "actor_role": row["clinician_id"],
+                "details": {
+                    "previous_triage_level": row["previous_triage_level"],
+                    "new_triage_level": row["new_triage_level"],
+                    "reason": row["reason"],
+                },
+                "created_at": row["created_at"],
+            }
+            for row in rows
+        ]
+
