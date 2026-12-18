@@ -122,27 +122,16 @@ def init():
                 "ALTER TABLE tokens ADD COLUMN access_key_hash TEXT"
             )
 
+        # Only the Government Hospital is exposed for new registrations.
+        # Existing legacy venue rows and their tokens/messages are deliberately
+        # retained so historical records remain accessible.
         venues = [
             (
-                "clinic-raman",
-                "Dr. Raman's Clinic",
-                "Clinic",
-                2,
-                5
-            ),
-            (
-                "lab-sharma",
-                "Sharma Pathology Lab",
-                "Laboratory",
-                2,
-                4
-            ),
-            (
-                "aadhaar-ward5",
-                "Aadhaar Centre, Ward 5",
-                "Service Centre",
-                3,
-                6
+                "govt-hospital-hyderabad",
+                "Government Hospital, Hyderabad",
+                "Hospital",
+                5,
+                15
             )
         ]
 

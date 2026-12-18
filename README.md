@@ -6,7 +6,7 @@ QueueSense is a prototype for managing outpatient queues and recording structure
 
 ## Current workflow
 
-1. **Venue selection** — choose an open clinic or service venue.
+1. **Venue selection** — Government Hospital, Hyderabad is the active registration venue. Legacy venue records are retained in SQLite for historical references but are not offered for new registrations.
 2. **Patient registration** — create a token and a one-time access key. The backend stores only a hash of the access key.
 3. **Patient tracking** — the patient can view queue position, estimated wait, messages, confirm presence, or cancel their token.
 4. **Clinical intake** — structured complaint, symptoms, history, medication, allergies, age, and optional observations are stored against the token.
@@ -118,6 +118,6 @@ See .env.example. Staff, admin, and clinician passwords must be configured befor
 
 - The clinician assigns triage level manually; no automated triage model is connected.
 - The LightGBM wait-time model was trained on synthetic simulation data. Its output must not be represented as a validated real-world hospital estimate.
-- Patient slip extraction accepts PDF, PNG and JPEG files in memory (5 MB / 5-page limit). Text-based PDFs work directly; scanned PDFs and images require the Tesseract OCR executable. OCR output is an editable draft and must be checked against the original. Uploaded files are not persisted.
+- Patient slip extraction accepts PDF, PNG and JPEG files in memory (5 MB / 5-page limit); compatible mobile browsers can open the rear camera directly from the slip input. Text-based PDFs work directly; scanned PDFs and images require the Tesseract OCR executable. OCR output is an editable draft and must be checked against the original. Uploaded files are not persisted.
 - The current shared-password role login is a prototype. Production requires individual accounts, secure password storage/identity provider integration, role governance, HTTPS, rate limiting at the edge, backups, monitoring, retention controls, and privacy/security review.
 - Validate queue rules and clinical workflows with hospital staff before any real-world deployment.

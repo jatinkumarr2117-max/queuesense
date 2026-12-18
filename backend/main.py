@@ -10,7 +10,9 @@ from fastapi import (
     FastAPI,
     HTTPException,
     Header,
-    Request
+    Request,
+    UploadFile,
+    File
 )
 
 from fastapi.middleware.cors import CORSMiddleware
@@ -540,27 +542,6 @@ def reset(
     )
 
 
-
-class ClinicalIntake(BaseModel):
-    chief_complaint: str = Field(min_length=1, max_length=2000)
-    symptoms: str = Field(default="", max_length=4000)
-    symptom_duration: str = Field(default="", max_length=100)
-    medical_history: str = Field(default="", max_length=3000)
-    medications: str = Field(default="", max_length=2000)
-    allergies: str = Field(default="", max_length=1000)
-    age_years: int | None = Field(default=None, ge=0, le=120)
-    sex: str = Field(default="unknown", max_length=30)
-    pregnant: str = Field(default="unknown", max_length=20)
-    arrival_mode: str = Field(default="walk-in", max_length=40)
-    vital_signs: dict = Field(default_factory=dict)
-
-
-class ClinicalReview(BaseModel):
-    triage_level: int = Field(ge=1, le=5)
-    department: str = Field(min_length=2, max_length=100)
-    red_flag_codes: list[str] = Field(default_factory=list, max_length=30)
-    reviewer_note: str = Field(default="", max_length=2000)
-    override_reason: str = Field(default="", max_length=1000)
 
 
 @app.post("/auth/clinician/login")
