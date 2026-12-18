@@ -11,6 +11,8 @@ export default defineConfig({
       '/staff': 'http://127.0.0.1:8000',
       '/auth': 'http://127.0.0.1:8000',
       '/join': 'http://127.0.0.1:8000',
+      '/clinical': 'http://127.0.0.1:8000',
+      '/clinician': 'http://127.0.0.1:8000',
       '/status': 'http://127.0.0.1:8000',
       '/messages': 'http://127.0.0.1:8000',
       '/confirm': 'http://127.0.0.1:8000',
