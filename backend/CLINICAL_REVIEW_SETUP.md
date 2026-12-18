@@ -1,10 +1,10 @@
-# Clinical intake and clinician review (prototype)
+# Clinical intake, slip extraction and clinician review
 
-This adds a patient intake record and a role-protected clinician review worklist.
+This is a hackathon prototype. All included clinical training data and triage rules are synthetic. It is not for real patient care.
 
 ## Local configuration
 
-The backend loads the repository-root `.env` file. Add these variables there (use your own strong random values; never commit the file):
+Add private values to the repository-root .env file and never commit it:
 
 ```dotenv
 QS_AUTH_SECRET=replace-with-a-random-secret-at-least-32-characters
@@ -15,21 +15,35 @@ QS_CLINICIAN_PASSWORD=choose-a-private-clinician-password
 
 Restart FastAPI after changing the environment.
 
-## Workflow
+## End-to-end workflow
 
 1. Register a patient and retain the returned token access key.
-2. Select that patient's saved token in Patient Tracking.
-3. Submit the clinical intake. The backend stores it with status `pending_review`.
-5. Train the optional synthetic suggestion model from the repository root with `pip install -r ml/requirements.txt` and `python -m ml.triage_train`.
-6. Open Clinician Review and sign in with `QS_CLINICIAN_PASSWORD`.
-7. The worklist can show an AI-assisted suggestion for triage level, department and red flags. The model combines text/structured features with hard-coded escalation rules and can abstain.
-8. A qualified clinician independently verifies the patient, chooses the final level/department/red flags and saves the review. The model suggestion and final clinician decision are recorded in the audit details.
-9. Reviewed clinical levels affect the live waiting order (level 1 first), then the existing priority flag and token number.
+2. Select the patient's saved token in Patient Tracking.
+3. Optionally upload a general slip as PDF, PNG or JPEG. The backend extracts text in memory and returns it as an editable draft in the chief-complaint field. Uploaded files are not persisted.
+4. Verify and correct all OCR output against the original document. OCR can misread names, medicine names, numbers and vital signs.
+5. Submit the structured intake. It is linked to the patient token with status pending_review.
+6. Train the optional synthetic clinician-assist model from the repository root:
+   `pip install -r ml/requirements.txt`
+   `python -m ml.triage_train`
+   This creates ml/triage_model.joblib.
+7. Open Clinician Review and sign in with QS_CLINICIAN_PASSWORD.
+8. The worklist can show an AI-assisted suggestion for triage level, department and red flags. The model uses text and structured features plus the repository's hard-coded escalation rules. It can abstain when information is insufficient or confidence is low.
+9. A qualified clinician independently verifies the patient, chooses the final level, department and red flags, and saves the review. The submitted model suggestion and the clinician's final decision are recorded in the audit details.
+10. The live queue orders waiting patients by clinician-reviewed triage level (1 first), then the existing priority flag, then token number. Pending/unreviewed intakes are not assigned a clinical level.
+
+## OCR requirements
+
+- Text-based PDFs can be extracted without a separate OCR executable.
+- Scanned PDFs and image slips require the Tesseract OCR executable installed on the host and available on PATH. The Python package pytesseract alone does not install Tesseract.
+- Upload limit: 5 MB and up to 5 PDF pages.
+- Supported image types: PNG and JPEG.
+- Files are processed in memory and discarded after text extraction. Extracted text is stored only when the patient submits the intake.
 
 ## Important limits
 
-- No automated triage prediction is connected to this workflow. The reviewer selects the assessment.
-- The H1 triage primer and baseline included in this repository explicitly use synthetic hackathon data and state that the rubric is not for clinical use.
-- This single-password clinician login is a hackathon prototype, not production identity management. Production use needs individual clinician accounts, authorization governance, secure hosting, audit retention controls, privacy review and clinical validation.
+- The H1 dataset, triage primer and baseline are synthetic hackathon material and explicitly not for clinical use.
+- The triage model is not clinically validated. Its output is only a suggestion for the clinician; it never commits queue priority automatically.
+- The separate LightGBM wait-time model is trained on synthetic queue simulations and is not a validated hospital ETA.
+- This single-password clinician login is a prototype, not production identity management. Production use needs individual accounts, authorization governance, secure hosting, audit retention controls, privacy review and clinical validation.
 - Do not enter real patient information into this hackathon prototype. Use synthetic demonstration records only.
-- This software must not delay emergency escalation or replace a clinician's assessment.
+- Never delay emergency escalation for registration, OCR, model inference or queue processing. Follow the hospital's emergency protocol immediately.
