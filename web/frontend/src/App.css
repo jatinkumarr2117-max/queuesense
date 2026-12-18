@@ -1818,3 +1818,36 @@ button, .nav-item, .patient-session { -webkit-tap-highlight-color: transparent; 
   box-shadow: 0 0 0 1000px #fffefa inset !important;
   caret-color: #176b50;
 }
+
+
+/* Live aggregate hospital-flow schematic */
+.live-flow-map {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.45fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 12px;
+  margin: 8px 0 16px;
+}
+.flow-node {
+  min-width: 0;
+  padding: 17px;
+  border: 1px solid #dce7da;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #fbfcf8, #f1f6ee);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.flow-node > span { color: #718078; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.flow-node > strong { color: #245b41; font-size: 29px; line-height: 1.1; }
+.flow-node > small { color: #7b897f; font-size: 11px; }
+.flow-arrow { align-self: center; color: #7c9b81; font-size: 24px; font-weight: 700; }
+.counter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 6px; margin-top: 5px; }
+.counter-tile { padding: 7px 5px; text-align: center; border-radius: 8px; border: 1px solid #dce6d9; background: #fffefa; color: #64776a; font-size: 10px; }
+.counter-tile.busy { color: #225d42; background: #e4f1e3; border-color: #b8d4b9; font-weight: 700; }
+.department-chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+.department-chip { padding: 7px 10px; border-radius: 999px; background: #f1f5ee; border: 1px solid #e0e9dd; color: #55705e; font-size: 11px; }
+@media (max-width: 900px) {
+  .live-flow-map { grid-template-columns: 1fr; }
+  .flow-arrow { transform: rotate(90deg); line-height: 1; }
+}

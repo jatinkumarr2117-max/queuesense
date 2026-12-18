@@ -622,6 +622,18 @@ function CapacityPage({venueId,loggedIn}:{venueId:string;loggedIn:boolean}) {
       {[{label:'Waiting workload',value:snapshot?.waiting??'—'},{label:'Currently serving',value:snapshot?.serving??'—'},{label:'Counter utilisation',value:snapshot?snapshot.counter_utilization_pct+'%':'—'},{label:'Observed service time',value:snapshot?snapshot.average_service_min+' min':'—'},{label:'Experimental ML wait estimate',value:snapshot?(snapshot.experimental_ml_wait_min==null?'Unavailable':snapshot.experimental_ml_wait_min+' min'):'—'}].map(item=><article className="metric-card" key={item.label}><div className="metric-top"><span>{item.label}</span><div className="metric-icon emerald"><Gauge size={19}/></div></div><div className="metric-value">{item.value}</div><div className="metric-description">Aggregate operational data</div><div className="metric-bottom-line"/></article>)}
     </section>
     <section className="panel">
+      <div className="panel-header"><div><div className="panel-title"><Activity size={19}/><h3>Live hospital flow map · schematic</h3></div><p>Current aggregate snapshot of waiting workload and counter activity.</p></div></div>
+      <div className="live-flow-map">
+        <article className="flow-node"><span>Waiting area</span><strong>{snapshot?.waiting??'—'}</strong><small>patients waiting</small></article>
+        <div className="flow-arrow" aria-hidden="true">→</div>
+        <article className="flow-node flow-node-wide"><span>Active counters</span><strong>{snapshot?.serving??'—'} / {snapshot?.configured_counters??'—'}</strong><small>serving / configured counters</small><div className="counter-grid">{Array.from({length:Math.min(snapshot?.configured_counters??0,20)},(_,index)=><span className={'counter-tile '+(index<(snapshot?.busy_counters_estimate??0)?'busy':'')} key={index}>Counter {index+1}</span>)}</div></article>
+        <div className="flow-arrow" aria-hidden="true">→</div>
+        <article className="flow-node"><span>Counter utilisation</span><strong>{snapshot?.counter_utilization_pct??'—'}{snapshot?'%':''}</strong><small>{snapshot?.service_sample_count??0} completed service samples</small></article>
+      </div>
+      {departments.length>0&&<div className="department-chip-row">{departments.map(department=><span className="department-chip" key={department.department}>{department.department}: {department.waiting} waiting · {department.serving} serving</span>)}</div>}
+      <p className="muted-note">Schematic operational view only; this is not a floorplan, patient-specific forecast or validated live hospital digital twin.</p>
+    </section>
+    <section className="panel">
       <div className="panel-header"><div><div className="panel-title"><Activity size={19}/><h3>Capacity monitor</h3></div><p>{snapshot?.venue_name||'Hospital'} · {snapshot?.configured_counters??'—'} configured counters · {snapshot?.service_sample_count??0} completed service samples</p></div><button className="secondary-button" onClick={()=>void load()} disabled={busy}><RefreshCw size={15}/>Refresh</button></div>
       {alerts.length ? alerts.map(a=><div className={'notice-banner '+(a.level==='warning'?'warning-banner':'')} key={a.code}><AlertCircle size={17}/>{a.message}</div>) : <p className="empty-inline">No operational congestion rules are currently triggered.</p>}
       <h4>Department workload and estimated waits</h4>
