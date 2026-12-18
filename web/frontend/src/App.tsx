@@ -436,7 +436,7 @@ function ClinicalIntakeForm({ patient }: { patient: PatientSession }) {
       setVoiceStatus('Listening… speak clearly, then review the transcript.')
       recognition.onresult=(event:any)=>{
         const transcript=String(event.results?.[0]?.[0]?.transcript||'').trim()
-        if(transcript)setSymptoms(value=>(value ? value+'\\n' : '')+transcript)
+        if(transcript)setSymptoms(value=>(value ? value+'\n' : '')+transcript)
         setVoiceStatus(transcript?'Transcript added to symptoms. Verify it before submitting.':'No speech was detected. You can try again or type the symptoms.')
       }
       recognition.onerror=(event:any)=>setVoiceStatus('Voice capture failed ('+String(event.error||'unknown error')+'). You can type the symptoms instead.')
