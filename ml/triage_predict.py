@@ -1,4 +1,5 @@
 """Inference for the synthetic H1 clinician-assist model."""
+from functools import lru_cache
 from pathlib import Path
 
 import joblib
@@ -14,6 +15,7 @@ from web.baseline.baseline import predict as predict_hardcoded_rules
 MODEL_PATH = Path(__file__).resolve().with_name("triage_model.joblib")
 
 
+@lru_cache(maxsize=1)
 def _load_model():
     if not MODEL_PATH.is_file():
         raise FileNotFoundError(
