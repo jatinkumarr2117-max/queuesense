@@ -9,7 +9,7 @@ import {
 import api, { errorMessage } from './api'
 import './App.css'
 
-type Page = 'Dashboard' | 'Patient Intake' | 'Patient Queue' | 'Patient Tracking' | 'Venue Controls' | 'Safety Rules' | 'Model Evaluation'
+type Page = 'Dashboard' | 'Patient Intake' | 'Patient Queue' | 'Patient Tracking' | 'Clinician Review' | 'Venue Controls' | 'Safety Rules' | 'Model Evaluation'
 type Venue = { id: string; name: string; status: string; is_open?: boolean | number; notice?: string; delay_min?: number; counters?: number; avg_service?: number }
 type QueueSummary = { venue_id: string; name: string; status: string; notice: string; delay_min: number; waiting: number; serving: number; counters: number }
 type QueueToken = { id: string | number; number: number; name: string; phone: string; priority: number; travel_min: number; status: string; joined_at: string; called_at?: string | null }
@@ -20,6 +20,7 @@ type Message = { id: number; text: string; kind: string; created_at: string }
 
 const pages: { section: string; items: { name: Page; icon: typeof LayoutDashboard }[] }[] = [
   { section: 'WORKSPACE', items: [{ name: 'Dashboard', icon: LayoutDashboard }, { name: 'Patient Intake', icon: ClipboardList }, { name: 'Patient Queue', icon: Users }, { name: 'Patient Tracking', icon: Ticket }] },
+  { section: 'CLINICAL', items: [{ name: 'Clinician Review', icon: Stethoscope }] },
   { section: 'OPERATIONS', items: [{ name: 'Venue Controls', icon: Settings }, { name: 'Safety Rules', icon: ShieldCheck }, { name: 'Model Evaluation', icon: Activity }] },
 ]
 const descriptions: Record<Page, string> = {
@@ -27,6 +28,7 @@ const descriptions: Record<Page, string> = {
   'Patient Intake': 'Register a patient and issue a queue token.',
   'Patient Queue': 'View and manage the active hospital queue.',
   'Patient Tracking': 'Track a patient token using its secure access key.',
+  'Clinician Review': 'Clinician-authenticated assessment review and audit trail.',
   'Venue Controls': 'Manage venue availability, notices and waiting-time delay.',
   'Safety Rules': 'Operational safety boundaries and human oversight.',
   'Model Evaluation': 'What is currently available for model evaluation in this build.',
@@ -42,6 +44,7 @@ function App() {
   const [venueId, setVenueId] = useState('')
   const [summary, setSummary] = useState<QueueSummary | null>(null)
   const [staffQueue, setStaffQueue] = useState<StaffQueue | null>(null)
+  const [clinicianToken, setClinicianToken] = useState(sessionStorage.getItem('qs_clinician_token') || '')
   const [staffToken, setStaffToken] = useState(sessionStorage.getItem('qs_staff_token') || '')
   const [staffRole, setStaffRole] = useState<'staff' | 'admin'>(sessionStorage.getItem('qs_staff_role') === 'admin' ? 'admin' : 'staff')
   const [loginPassword, setLoginPassword] = useState('')
@@ -282,6 +285,8 @@ function App() {
           {page === 'Patient Intake' && <section className="panel form-panel"><PanelHeading icon={<UserRound size={19} />} title="New patient registration" subtitle="Create a queue token for the selected venue." /><form className="data-form" onSubmit={registerPatient}><label>Patient full name<input value={formName} onChange={e => setFormName(e.target.value)} minLength={2} maxLength={60} required placeholder="Enter patient name" /></label><label>Mobile number<input value={formPhone} onChange={e => setFormPhone(e.target.value)} minLength={7} maxLength={15} required inputMode="tel" placeholder="Phone number" /></label><label>Estimated travel time (minutes)<input type="number" min="0" max="180" value={travelMin} onChange={e => setTravelMin(e.target.value)} required /></label><div className="form-note"><ShieldCheck size={17} />The backend validates registration and issues a private patient access key. Keep that key confidential.</div><button className="primary-button" type="submit" disabled={busy || !venueId}>{busy ? 'Registering…' : 'Register and generate token'}<ArrowRight size={17} /></button></form></section>}
           {page === 'Patient Queue' && <QueuePage loggedIn={!!staffToken} password={loginPassword} setPassword={setLoginPassword} login={login} loginBusy={loginBusy} role={staffRole} setRole={setStaffRole} queue={staffQueue} summary={summary} waiting={waitingTokens} serving={servingTokens} busy={busy} callNext={callNext} finishToken={finishToken} />}
           {page === 'Patient Tracking' && <TrackingPage patients={patients} active={activePatient} status={patientStatus} messages={messages} busy={busy} choose={choosePatient} action={patientAction} />}
+          {page === 'Clinician Review' && <ClinicianPage token={clinicianToken} setToken={setClinicianToken} />}
+          {page === 'Patient Tracking' && activePatient && <ClinicalIntakeForm patient={activePatient} />}
           {page === 'Venue Controls' && <VenuePage venue={selectedVenue} notice={notice} setNotice={setNotice} delay={delay} setDelay={setDelay} update={updateVenue} busy={busy} loggedIn={!!staffToken} />}
           {page === 'Safety Rules' && <SafetyPage />}
           {page === 'Model Evaluation' && <ModelPage />}
@@ -330,11 +335,101 @@ function VenuePage({ venue, notice, setNotice, delay, setDelay, update, busy, lo
 }
 
 function SafetyPage() {
-  return <section className="panel form-panel"><PanelHeading icon={<ShieldCheck size={19} />} title="Safety and operational boundaries" subtitle="Current backend capabilities and limitations." /><div className="safety-list"><div><CheckCircle2 size={17} /><span>Staff queue endpoints require a signed role token.</span><strong>Active</strong></div><div><CheckCircle2 size={17} /><span>Patient status requires a per-token access key.</span><strong>Active</strong></div><div><CheckCircle2 size={17} /><span>Queue priority is not clinical triage.</span><strong>Important</strong></div><div><AlertCircle size={17} /><span>No live triage assessment endpoint is exposed in the current API.</span><strong>Unavailable</strong></div></div><p className="safety-note">This software must not independently diagnose, assign emergency priority, or replace a qualified clinician. If a patient appears seriously unwell, staff must follow the hospital's established emergency escalation process.</p></section>
+  return <section className="panel form-panel"><PanelHeading icon={<ShieldCheck size={19} />} title="Safety and operational boundaries" subtitle="Current backend capabilities and limitations." /><div className="safety-list"><div><CheckCircle2 size={17} /><span>Staff queue endpoints require a signed role token.</span><strong>Active</strong></div><div><CheckCircle2 size={17} /><span>Patient status requires a per-token access key.</span><strong>Active</strong></div><div><CheckCircle2 size={17} /><span>Clinical decisions require a qualified human reviewer.</span><strong>Required</strong></div><div><AlertCircle size={17} /><span>The synthetic hackathon rubric is not used for live clinical decisions.</span><strong>Unavailable</strong></div></div><p className="safety-note">This software must not independently diagnose, assign emergency priority, or replace a qualified clinician. If a patient appears seriously unwell, staff must follow the hospital's established emergency escalation process.</p></section>
 }
 
 function ModelPage() {
-  return <section className="panel form-panel"><PanelHeading icon={<Activity size={19} />} title="Model evaluation status" subtitle="Only verified model outputs should be presented as live metrics." /><div className="notice-banner warning-banner"><AlertCircle size={18} />The current backend does not expose a model evaluation API or triage prediction endpoint. This page intentionally does not invent accuracy, recall, F1 or live prediction values.</div><div className="settings-block"><strong>Wait-time model files</strong><p>The repository contains a separate LightGBM wait-time training and prediction script under ml/. It is not currently called by the FastAPI queue endpoints.</p></div><div className="settings-block"><strong>H1 triage evaluation</strong><p>The repository also contains an offline H1 evaluation script and synthetic-data rubric under web/. Those are evaluation assets, not a live hospital triage service.</p></div><p className="safety-note">The H1 primer explicitly describes its rubric and data as synthetic hackathon material and not for clinical use. Do not connect it to real patient care without appropriate clinical validation, governance and safety review.</p></section>
+  return <section className="panel form-panel"><PanelHeading icon={<Activity size={19} />} title="Model evaluation status" subtitle="Only verified model outputs should be presented as live metrics." /><div className="notice-banner warning-banner"><AlertCircle size={18} />The current system does not expose a clinically validated triage prediction model. This page intentionally does not invent accuracy, recall, F1 or live prediction values.</div><div className="settings-block"><strong>Wait-time model files</strong><p>The repository contains a separate LightGBM wait-time training and prediction script under ml/. It is not currently called by the FastAPI queue endpoints.</p></div><div className="settings-block"><strong>H1 triage evaluation</strong><p>The repository also contains an offline H1 evaluation script and synthetic-data rubric under web/. Those are evaluation assets, not a live hospital triage service.</p></div><p className="safety-note">The H1 primer explicitly describes its rubric and data as synthetic hackathon material and not for clinical use. Do not connect it to real patient care without appropriate clinical validation, governance and safety review.</p></section>
+}
+
+
+
+type ClinicalAssessment = {
+  id: string; token_id: string; token_number: number; patient_name: string;
+  assessment_status: string; triage_level?: number | null; department?: string | null;
+  created_at: string; intake?: Record<string, unknown>; red_flag_codes?: string[];
+}
+const departments = ['General Medicine','Paediatrics','Obstetrics & Gynaecology','General Surgery','Orthopaedics','ENT','Ophthalmology','Dermatology','Psychiatry','Dental','Cardiology','Pulmonology/Chest & TB','Emergency/Casualty']
+const redFlagOptions = ['RF_CHEST_PAIN_CARDIAC','RF_STROKE_SIGNS','RF_RESP_DISTRESS','RF_ALTERED_SENSORIUM','RF_SEIZURE','RF_SEVERE_BLEEDING','RF_PREGNANCY_BLEEDING','RF_ECLAMPSIA_SIGNS','RF_REDUCED_FETAL_MOVEMENT','RF_POISONING','RF_SNAKEBITE','RF_SCORPION_STING','RF_SEVERE_DEHYDRATION','RF_HIGH_FEVER_INFANT','RF_CHILD_DANGER_SIGNS','RF_SEPSIS_SIGNS','RF_MENINGITIS_SIGNS','RF_DENGUE_WARNING','RF_SUICIDAL','RF_ACUTE_PSYCHOSIS_AGITATION','RF_TRAUMA_MAJOR','RF_ANAPHYLAXIS','RF_DKA_SIGNS','RF_HYPOGLYCAEMIA','RF_HEAT_STROKE','RF_ACUTE_ABDOMEN','RF_THUNDERCLAP_HEADACHE','RF_TESTICULAR_TORSION','RF_EYE_EMERGENCY','RF_BURNS_MAJOR']
+
+function ClinicalIntakeForm({ patient }: { patient: PatientSession }) {
+  const [complaint,setComplaint]=useState('')
+  const [symptoms,setSymptoms]=useState('')
+  const [duration,setDuration]=useState('')
+  const [history,setHistory]=useState('')
+  const [medications,setMedications]=useState('')
+  const [allergies,setAllergies]=useState('')
+  const [age,setAge]=useState('')
+  const [sex,setSex]=useState('unknown')
+  const [pregnant,setPregnant]=useState('unknown')
+  const [arrival,setArrival]=useState('walk-in')
+  const [vitals,setVitals]=useState({temp_c:'',pulse_bpm:'',respiratory_rate:'',bp_systolic:'',bp_diastolic:'',spo2_pct:''})
+  const [busy,setBusy]=useState(false)
+  const [notice,setNotice]=useState('')
+  const [error,setError]=useState('')
+  const submit=async(e:FormEvent)=>{
+    e.preventDefault();setBusy(true);setError('');setNotice('')
+    try {
+      const vital_signs=Object.fromEntries(Object.entries(vitals).map(([k,v])=>[k,v.trim()===''?null:Number(v)]))
+      const res=await api.post('/clinical/intake/'+encodeURIComponent(patient.tokenId),{
+        chief_complaint:complaint,symptoms,symptom_duration:duration,medical_history:history,
+        medications,allergies,age_years:age===''?null:Number(age),sex,pregnant,arrival_mode:arrival,vital_signs
+      },{headers:{Authorization:'Bearer '+patient.accessKey}})
+      setNotice('Intake submitted. Reference: '+res.data.assessment_id+'. A qualified clinician must assess the patient.')
+    } catch(e){setError(errorMessage(e))}
+    finally{setBusy(false)}
+  }
+  return <section className="panel form-panel clinical-intake"><PanelHeading icon={<HeartPulse size={19}/>} title={'Clinical intake · Token #'+patient.number} subtitle="Record information for clinician review. This form does not generate a diagnosis or automated priority."/>
+    <form className="data-form" onSubmit={submit}>
+      <label>Chief complaint<textarea required maxLength={2000} value={complaint} onChange={e=>setComplaint(e.target.value)} placeholder="Describe the main reason for visit"/></label>
+      <label>Symptoms<textarea value={symptoms} maxLength={4000} onChange={e=>setSymptoms(e.target.value)} placeholder="Symptoms reported by patient"/></label>
+      <label>Duration<input value={duration} maxLength={100} onChange={e=>setDuration(e.target.value)} placeholder="e.g. 2 days"/></label>
+      <label>Known medical history<textarea value={history} maxLength={3000} onChange={e=>setHistory(e.target.value)}/></label>
+      <label>Current medications<textarea value={medications} maxLength={2000} onChange={e=>setMedications(e.target.value)}/></label>
+      <label>Allergies<textarea value={allergies} maxLength={1000} onChange={e=>setAllergies(e.target.value)}/></label>
+      <div className="clinical-fields">
+        <label>Age (years)<input type="number" min="0" max="120" value={age} onChange={e=>setAge(e.target.value)}/></label>
+        <label>Sex<select value={sex} onChange={e=>setSex(e.target.value)}><option value="unknown">Not recorded</option><option value="female">Female</option><option value="male">Male</option><option value="other">Other</option></select></label>
+        <label>Pregnancy status<select value={pregnant} onChange={e=>setPregnant(e.target.value)}><option value="unknown">Unknown / not recorded</option><option value="yes">Yes</option><option value="no">No</option><option value="not_applicable">Not applicable</option></select></label>
+        <label>Arrival mode<select value={arrival} onChange={e=>setArrival(e.target.value)}><option>walk-in</option><option>brought by family</option><option>ambulance-referred</option></select></label>
+      </div>
+      <h4>Recorded observations (optional)</h4>
+      <div className="clinical-fields">
+        {([['temp_c','Temperature °C'],['pulse_bpm','Pulse / min'],['respiratory_rate','Respiratory rate / min'],['bp_systolic','Systolic BP'],['bp_diastolic','Diastolic BP'],['spo2_pct','SpO₂ %']] as const).map(([key,label])=><label key={key}>{label}<input type="number" step="any" value={vitals[key]} onChange={e=>setVitals(v=>({...v,[key]:e.target.value}))}/></label>)}
+      </div>
+      {error&&<p className="error-text">{error}</p>}{notice&&<div className="notice-banner success-banner">{notice}</div>}
+      <div className="form-note"><ShieldCheck size={17}/>If the patient appears acutely unwell, follow the hospital's emergency escalation protocol immediately. Do not wait for this form or a software response.</div>
+      <button className="primary-button" disabled={busy}>{busy?'Submitting…':'Submit intake for clinician review'}</button>
+    </form>
+  </section>
+}
+
+function ClinicianPage({token,setToken}:{token:string;setToken:(s:string)=>void}) {
+  const [password,setPassword]=useState('')
+  const [rows,setRows]=useState<ClinicalAssessment[]>([])
+  const [selected,setSelected]=useState<ClinicalAssessment|null>(null)
+  const [level,setLevel]=useState('3')
+  const [department,setDepartment]=useState('General Medicine')
+  const [flags,setFlags]=useState<string[]>([])
+  const [note,setNote]=useState('')
+  const [override,setOverride]=useState('')
+  const [audit,setAudit]=useState<{action:string;actor_role:string;created_at:string;details:Record<string,unknown>}[]>([])
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  const [status,setStatus]=useState('pending_review')
+  const headers={Authorization:'Bearer '+token}
+  const load=async()=>{if(!token)return;try{const r=await api.get<ClinicalAssessment[]>('/clinician/assessments?status='+status,{headers});setRows(r.data)}catch(e){setError(errorMessage(e))}}
+  useEffect(()=>{void load()},[token,status])
+  const login=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setError('');try{const r=await api.post('/auth/clinician/login',{password});sessionStorage.setItem('qs_clinician_token',r.data.access_token);setToken(r.data.access_token);setPassword('')}catch(e){setError(errorMessage(e))}finally{setBusy(false)}}
+  const open=async(row:ClinicalAssessment)=>{setBusy(true);setError('');try{const [r,a]=await Promise.all([api.get<ClinicalAssessment>('/clinician/assessments/'+row.id,{headers}),api.get('/clinician/assessments/'+row.id+'/audit',{headers})]);setSelected(r.data);setAudit(a.data);setLevel(String(r.data.triage_level||3));setDepartment(r.data.department||'General Medicine');setFlags(r.data.red_flag_codes||[]);setNote('');setOverride('')}catch(e){setError(errorMessage(e))}finally{setBusy(false)}}
+  const submit=async(e:FormEvent)=>{e.preventDefault();if(!selected)return;setBusy(true);setError('');try{await api.post('/clinician/assessments/'+selected.id+'/review',{triage_level:Number(level),department,red_flag_codes:flags,reviewer_note:note,override_reason:override},{headers});setSelected(null);await load()}catch(e){setError(errorMessage(e))}finally{setBusy(false)}}
+  if(!token)return <section className="panel form-panel auth-panel"><PanelHeading icon={<Stethoscope size={19}/>} title="Clinician sign in" subtitle="Restricted clinical review workspace."/><form className="data-form" onSubmit={login}><label>Clinician password<input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/></label><button className="primary-button" disabled={busy}>{busy?'Signing in…':'Sign in as clinician'}</button><p className="muted-note">The backend must have QS_CLINICIAN_PASSWORD configured. Do not use a shared public password in production.</p></form></section>
+  return <div className="dashboard-grid clinician-grid"><section className="panel"><div className="panel-header"><div><div className="panel-title"><ClipboardList size={19}/><h3>Assessment worklist</h3></div><p>Review intake records submitted by patients.</p></div><button className="secondary-button" onClick={()=>{sessionStorage.removeItem('qs_clinician_token');setToken('');setSelected(null)}}><LogOut size={15}/>Sign out</button></div><div className="action-row"><select value={status} onChange={e=>setStatus(e.target.value)}><option value="pending_review">Pending review</option><option value="reviewed">Reviewed</option><option value="all">All assessments</option></select><button className="secondary-button" onClick={()=>void load()}><RefreshCw size={15}/>Refresh</button></div>{rows.length?rows.map(row=><button key={row.id} className={'patient-session '+(selected?.id===row.id?'selected':'')} onClick={()=>void open(row)}><span className="session-token">#{row.token_number}</span><span><strong>{row.patient_name}</strong><small>{row.assessment_status} · {new Date(row.created_at).toLocaleString()}</small></span><ArrowRight size={16}/></button>):<p className="empty-inline">No assessments in this filter.</p>}</section>
+  <section className="panel"><PanelHeading icon={<ShieldCheck size={19}/>} title="Clinician assessment" subtitle="Only a qualified clinician may record the assessment and priority."/>
+    {selected?<><div className="settings-block"><strong>{selected.patient_name} · Token #{selected.token_number}</strong><p>Chief complaint: {String(selected.intake?.chief_complaint||'Not provided')}</p><p>Symptoms: {String(selected.intake?.symptoms||'Not recorded')}</p><p>History: {String(selected.intake?.medical_history||'Not recorded')}</p><p>Vitals: {JSON.stringify(selected.intake?.vital_signs||{})}</p></div>
+    {selected.assessment_status==='pending_review'?<form className="data-form" onSubmit={submit}><label>Clinician-assigned priority<select value={level} onChange={e=>setLevel(e.target.value)}>{[1,2,3,4,5].map(n=><option key={n} value={n}>Level {n}</option>)}</select></label><label>Department<select value={department} onChange={e=>setDepartment(e.target.value)}>{departments.map(d=><option key={d}>{d}</option>)}</select></label><fieldset className="flag-field"><legend>Red flags identified by clinician</legend>{redFlagOptions.map(f=><label key={f}><input type="checkbox" checked={flags.includes(f)} onChange={e=>setFlags(v=>e.target.checked?[...v,f]:v.filter(x=>x!==f))}/>{f}</label>)}</fieldset><label>Clinical review note<textarea value={note} maxLength={2000} onChange={e=>setNote(e.target.value)}/></label><label>Reason for override (if changing a prior assessment)<textarea value={override} maxLength={1000} onChange={e=>setOverride(e.target.value)}/></label><button className="primary-button" disabled={busy}>Save clinician review</button></form>:<div className="notice-banner success-banner">Reviewed · Level {selected.triage_level} · {selected.department}</div>}
+    <div className="message-list"><h4>Audit trail</h4>{audit.map((a,i)=><div className="message-item" key={i}><div><p>{a.action} · {a.actor_role}</p><small>{new Date(a.created_at).toLocaleString()}</small></div></div>)}</div></>:<p className="empty-inline">Select an assessment to review.</p>}
+  </section></div>
 }
 
 export default App
