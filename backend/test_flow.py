@@ -336,6 +336,7 @@ def test_call_next_pauses_until_pending_intake_is_reviewed(database):
     assert queue["pending_review_count"] == 1
     assert queue["tokens"][0]["id"] == pending_patient["token_id"]
     assert queue["tokens"][0]["triage_level"] is None
+    assert services.customer_status(routine_patient["token_id"])["people_ahead"] == 1
 
     paused = services.call_next("clinic-raman")
     assert paused["called"] is None
