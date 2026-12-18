@@ -4,7 +4,7 @@ import {
   Activity, AlertCircle, ArrowRight, Bell, CheckCircle2, Clock3,
   HeartPulse, LayoutDashboard, LogIn, LogOut, Menu, RefreshCw,
   ShieldCheck, Stethoscope, Users, X, Building2, UserRound,
-  ClipboardList, Settings, Play, Check, Phone, Ticket, MessageSquare,
+  ClipboardList, Settings, Play, Check, Ticket, MessageSquare,
 } from 'lucide-react'
 import api, { errorMessage } from './api'
 import './App.css'
