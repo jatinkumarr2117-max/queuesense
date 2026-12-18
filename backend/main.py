@@ -31,6 +31,7 @@ from auth import (
 
 import services
 import capacity_intelligence
+import observations
 from loop import alert_loop
 
 
@@ -187,6 +188,12 @@ class ClinicalReview(BaseModel):
 class ClinicalAlertAcknowledge(BaseModel):
     assessment_id: str = Field(min_length=1, max_length=100)
     alert_code: str = Field(min_length=1, max_length=80)
+
+class ObservationRequest(BaseModel):
+    vital_signs: dict = Field(default_factory=dict)
+    note: str = Field(default="", max_length=1000)
+    staff_concern: bool = False
+    concern_note: str = Field(default="", max_length=1000)
 
 
 class BatchAssessmentRequest(BaseModel):
@@ -731,6 +738,37 @@ def clinician_alert_acknowledge(
     return services.acknowledge_clinical_alert(
         body.assessment_id, body.alert_code, session["role"]
     )
+
+
+@app.post("/observations/{token_id}")
+def add_patient_observation(
+    token_id: str,
+    body: ObservationRequest,
+    authorization: str | None = Header(default=None)
+):
+    session = require_role(authorization, {"staff", "clinician", "admin"})
+    return observations.record_observation(
+        token_id, body.vital_signs, body.note, body.staff_concern,
+        body.concern_note, session["role"]
+    )
+
+
+@app.get("/observations/watch")
+def patient_observation_watch(
+    limit: int = 100,
+    authorization: str | None = Header(default=None)
+):
+    require_role(authorization, {"staff", "clinician", "admin"})
+    return observations.observation_watch(limit)
+
+
+@app.post("/observations/{observation_id}/acknowledge")
+def acknowledge_patient_observation(
+    observation_id: str,
+    authorization: str | None = Header(default=None)
+):
+    session = require_role(authorization, {"clinician", "admin"})
+    return observations.acknowledge_observation(observation_id, session["role"])
 
 
 @app.get("/clinician/assessments")

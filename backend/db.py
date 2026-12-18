@@ -107,6 +107,22 @@ def init():
 
         CREATE INDEX IF NOT EXISTS idx_messages_token
         ON messages(token_id, id);
+
+        CREATE TABLE IF NOT EXISTS patient_observations(
+            id TEXT PRIMARY KEY,
+            token_id TEXT NOT NULL,
+            observed_at TEXT NOT NULL,
+            actor_role TEXT NOT NULL,
+            vital_signs_json TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            staff_concern INTEGER NOT NULL DEFAULT 0,
+            concern_note TEXT NOT NULL DEFAULT '',
+            acknowledged_at TEXT,
+            acknowledged_by TEXT
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_patient_observations_token_time
+        ON patient_observations(token_id, observed_at DESC);
         """)
 
         # Add the access-key column to older databases safely.

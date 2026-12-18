@@ -2,6 +2,7 @@ import pytest
 
 import db
 import services
+import observations
 
 
 @pytest.fixture
@@ -582,6 +583,48 @@ def test_batch_assessment_overview_is_bounded_and_makes_no_clinical_decisions(da
     with pytest.raises(Exception) as oversized:
         services.batch_assessment_overview(list(range(51)))
     assert getattr(oversized.value, "status_code", None) == 400
+
+
+def test_patient_observation_watch_records_measurements_and_manual_concern(database):
+    patient = register("Observation Patient", "9990001291")
+    recorded = observations.record_observation(
+        patient["token_id"],
+        {"pulse_bpm": 92, "spo2_pct": 97},
+        "Repeat observations recorded by staff.",
+        True,
+        "Staff requests clinician reassessment.",
+        "staff",
+    )
+    assert recorded["staff_concern"] is True
+    assert recorded["acknowledged"] is False
+
+    watch = observations.observation_watch()
+    item = next(x for x in watch["items"] if x["id"] == recorded["id"])
+    assert item["vital_signs"]["pulse_bpm"] == 92
+    assert item["patient_name"] == "Observation Patient"
+    assert watch["automated_deterioration_detection"] is False
+
+    acknowledged = observations.acknowledge_observation(recorded["id"], "clinician")
+    assert acknowledged["acknowledged"] is True
+    refreshed = observations.observation_watch()
+    item = next(x for x in refreshed["items"] if x["id"] == recorded["id"])
+    assert item["acknowledged"] is True
+    assert item["acknowledged_by"] == "clinician"
+
+
+def test_patient_observation_rejects_unexplained_concern_and_invalid_vitals(database):
+    patient = register("Observation Validation Patient", "9990001292")
+    with pytest.raises(Exception) as concern:
+        observations.record_observation(
+            patient["token_id"], {"pulse_bpm": 80}, "", True, "", "staff"
+        )
+    assert getattr(concern.value, "status_code", None) == 400
+
+    with pytest.raises(Exception) as vital:
+        observations.record_observation(
+            patient["token_id"], {"spo2_pct": 150}, "", False, "", "staff"
+        )
+    assert getattr(vital.value, "status_code", None) == 400
 
 
 def test_capacity_snapshot_reports_aggregate_workload_without_patient_identifiers(database):

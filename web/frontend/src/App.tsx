@@ -7,9 +7,10 @@ import {
   ClipboardList, Settings, Play, Check, Ticket, MessageSquare,
 } from 'lucide-react'
 import api, { errorMessage } from './api'
+import ObservationPage from './ObservationPage'
 import './App.css'
 
-type Page = 'Dashboard' | 'Patient Intake' | 'Patient Queue' | 'Patient Tracking' | 'Clinician Review' | 'Venue Controls' | 'Capacity Intelligence' | 'Safety Rules' | 'Model Evaluation'
+type Page = 'Dashboard' | 'Patient Intake' | 'Patient Queue' | 'Patient Tracking' | 'Clinician Review' | 'Observation Watch' | 'Venue Controls' | 'Capacity Intelligence' | 'Safety Rules' | 'Model Evaluation'
 type Venue = { id: string; name: string; status: string; is_open?: boolean | number; notice?: string; delay_min?: number; counters?: number; avg_service?: number }
 type QueueSummary = { venue_id: string; name: string; status: string; notice: string; delay_min: number; waiting: number; serving: number; counters: number }
 type QueueToken = { id: string | number; number: number; name: string; phone: string; priority: number; travel_min: number; status: string; joined_at: string; called_at?: string | null; triage_level?: number | null; department?: string | null; clinical_status?: string | null; red_flag_codes?: string[] }
@@ -20,7 +21,7 @@ type Message = { id: number; text: string; kind: string; created_at: string }
 
 const pages: { section: string; items: { name: Page; icon: typeof LayoutDashboard }[] }[] = [
   { section: 'WORKSPACE', items: [{ name: 'Dashboard', icon: LayoutDashboard }, { name: 'Patient Intake', icon: ClipboardList }, { name: 'Patient Queue', icon: Users }, { name: 'Patient Tracking', icon: Ticket }] },
-  { section: 'CLINICAL', items: [{ name: 'Clinician Review', icon: Stethoscope }] },
+  { section: 'CLINICAL', items: [{ name: 'Clinician Review', icon: Stethoscope }, { name: 'Observation Watch', icon: HeartPulse }] },
   { section: 'OPERATIONS', items: [{ name: 'Venue Controls', icon: Settings }, { name: 'Capacity Intelligence', icon: Gauge }, { name: 'Safety Rules', icon: ShieldCheck }, { name: 'Model Evaluation', icon: Activity }] },
 ]
 const descriptions: Record<Page, string> = {
@@ -29,6 +30,7 @@ const descriptions: Record<Page, string> = {
   'Patient Queue': 'View and manage the active hospital queue.',
   'Patient Tracking': 'Track a patient token using its secure access key.',
   'Clinician Review': 'Clinician-authenticated assessment review and audit trail.',
+  'Observation Watch': 'Time-stamped staff observations and manually escalated concerns for clinician acknowledgement.',
   'Venue Controls': 'Manage venue availability, notices and waiting-time delay.',
   'Capacity Intelligence': 'Operational workload, uncertainty-aware wait estimates and isolated what-if scenarios.',
   'Safety Rules': 'Operational safety boundaries and human oversight.',
@@ -326,6 +328,7 @@ function App() {
           {page === 'Patient Queue' && <QueuePage loggedIn={!!staffToken} password={loginPassword} setPassword={setLoginPassword} login={login} loginBusy={loginBusy} role={staffRole} setRole={setStaffRole} queue={staffQueue} summary={summary} waiting={waitingTokens} serving={servingTokens} busy={busy} callNext={callNext} finishToken={finishToken} />}
           {page === 'Patient Tracking' && <TrackingPage patients={patients} active={activePatient} status={patientStatus} messages={messages} busy={busy} choose={choosePatient} action={patientAction} />}
           {page === 'Clinician Review' && <ClinicianPage token={clinicianToken} setToken={setClinicianToken} />}
+          {page === 'Observation Watch' && <ObservationPage staffToken={staffToken} staffRole={staffRole} clinicianToken={clinicianToken} tokens={staffQueue?.tokens || []} />}
           {page === 'Patient Tracking' && activePatient && <ClinicalIntakeForm patient={activePatient} />}
           {page === 'Venue Controls' && <VenuePage venue={selectedVenue} notice={notice} setNotice={setNotice} delay={delay} setDelay={setDelay} update={updateVenue} busy={busy} loggedIn={!!staffToken} />}
           {page === 'Capacity Intelligence' && <CapacityPage venueId={venueId} loggedIn={!!staffToken} />}
