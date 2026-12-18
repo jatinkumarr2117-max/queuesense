@@ -254,9 +254,16 @@ def staff_queue(venue_id):
             (venue_id,)
         ).fetchall()
 
+        tokens = [dict(row) for row in rows]
+        for token in tokens:
+            if token.get("clinical_status") != "reviewed":
+                token["triage_level"] = None
+            elif token.get("triage_level") is not None:
+                token["triage_level"] = int(token["triage_level"])
+
         return {
             "venue": dict(venue),
-            "tokens": [dict(row) for row in rows]
+            "tokens": tokens
         }
 
 
