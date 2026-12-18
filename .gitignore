@@ -5,3 +5,8 @@ __pycache__/
 *.db
 .env
 .env.*
+
+# HC-01 private training and test data
+/data/intake_train.csv
+/data/intake_test.csv
+/data/train_labels.csv

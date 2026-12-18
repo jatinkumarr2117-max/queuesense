@@ -1,0 +1,11 @@
+{
+    "training_records": 16179,
+    "validation_records": 5276,
+    "triage_accuracy": 0.8929112964366944,
+    "triage_macro_f1": 0.791998928601833,
+    "emergency_recall": 0.7268292682926829,
+    "department_accuracy": 0.9176152807254486,
+    "department_macro_f1": 0.8840265489889043,
+    "validation_start": "2026-08-24 08:00:00",
+    "validation_end": "2026-08-29 13:58:02"
+}
