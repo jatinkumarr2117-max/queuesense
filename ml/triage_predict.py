@@ -24,7 +24,7 @@ def _load_model():
 
 def _number(value):
     if value in (None, ""):
-        return None
+        return float("nan")
     try:
         return float(value)
     except (TypeError, ValueError):
