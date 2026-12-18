@@ -934,6 +934,24 @@ def review_clinical_assessment(
     if len(reviewer_note) > 2000 or len(override_reason) > 1000:
         raise HTTPException(400, "Review text is too long")
 
+    # When the clinician changes a concrete model suggestion, require a
+    # documented reason. The suggestion itself is retained in the audit event.
+    if isinstance(model_suggestion, dict) and not model_suggestion.get("abstained"):
+        suggested_level = model_suggestion.get("triage_level")
+        suggested_department = model_suggestion.get("department")
+        changed = (
+            (suggested_level is not None and int(suggested_level) != triage_level)
+            or (
+                suggested_department
+                and str(suggested_department) != department
+            )
+        )
+        if changed and not override_reason.strip():
+            raise HTTPException(
+                400,
+                "Record an override reason when changing the AI suggestion"
+            )
+
     flags = sorted(set(
         str(x).strip().upper()
         for x in red_flag_codes
