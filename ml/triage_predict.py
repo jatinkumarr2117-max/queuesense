@@ -75,6 +75,12 @@ def suggest_triage(intake):
 
     department_model = artifact["department_model"]
     predicted_department = str(department_model.predict(features)[0])
+    department_confidence = None
+    if hasattr(department_model, "predict_proba"):
+        try:
+            department_confidence = float(department_model.predict_proba(features)[0].max())
+        except (AttributeError, ValueError, TypeError):
+            department_confidence = None
 
     flag_model = artifact["red_flag_model"]
     flag_probabilities = flag_model.predict_proba(features)[0]
@@ -99,10 +105,16 @@ def suggest_triage(intake):
             "triage_level": None,
             "department": None,
             "red_flag_codes": all_flags,
-            "confidence": confidence,
+            "confidence": round(confidence, 4),
+            "confidence_type": "synthetic_model_probability_not_clinical_certainty",
+            "department_confidence": department_confidence,
             "model_version": artifact["version"],
+            "prediction_source": "safety_rule_abstention",
+            "reason_codes": ["INSUFFICIENT_INFORMATION"],
+            "safety_triggers": rule_flags,
             "rule_override": False,
             "abstained": True,
+            "abstention_reason": "The baseline rules could not safely assign a level from the available information.",
             "message": "Insufficient information. A clinician must assess this patient.",
         }
 
@@ -123,10 +135,16 @@ def suggest_triage(intake):
             "triage_level": None,
             "department": None,
             "red_flag_codes": all_flags,
-            "confidence": confidence,
+            "confidence": round(confidence, 4),
+            "confidence_type": "synthetic_model_probability_not_clinical_certainty",
+            "department_confidence": department_confidence,
             "model_version": artifact["version"],
+            "prediction_source": "synthetic_ml_abstention",
+            "reason_codes": ["MODEL_CONFIDENCE_BELOW_EXPERIMENTAL_THRESHOLD"],
+            "safety_triggers": rule_flags,
             "rule_override": False,
             "abstained": True,
+            "abstention_reason": "The experimental model confidence is below its configured threshold.",
             "message": "The model is not confident enough. Manual clinician assessment is required.",
         }
 
@@ -141,8 +159,21 @@ def suggest_triage(intake):
         "department": department,
         "red_flag_codes": all_flags,
         "confidence": round(confidence, 4),
+        "confidence_type": "synthetic_model_probability_not_clinical_certainty",
+        "department_confidence": (
+            round(department_confidence, 4)
+            if department_confidence is not None else None
+        ),
         "model_version": artifact["version"],
+        "prediction_source": (
+            "safety_rule_override" if rule_override else "synthetic_ml_model"
+        ),
+        "reason_codes": (
+            ["SAFETY_RULE_PRIORITY_OVERRIDE"] if rule_override else ["MODEL_SUGGESTION"]
+        ),
+        "safety_triggers": rule_flags,
         "rule_override": rule_override,
         "abstained": False,
-        "message": "Synthetic-data model suggestion only. Clinician review is mandatory.",
+        "abstention_reason": None,
+        "message": "Experimental synthetic-data suggestion only. Not clinically validated. Clinician review is mandatory.",
     }
