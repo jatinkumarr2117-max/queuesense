@@ -345,7 +345,7 @@ function ModelPage() {
 
 
 type ClinicalAssessment = {
-  id: string; token_id: string; token_number: number; patient_name: string;
+  id: string | number; token_id: string | number; token_number: number; patient_name: string;
   assessment_status: string; triage_level?: number | null; department?: string | null;
   created_at: string; intake?: Record<string, unknown>; red_flag_codes?: string[];
 }
