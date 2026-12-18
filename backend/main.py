@@ -30,6 +30,7 @@ from auth import (
 )
 
 import services
+import capacity_intelligence
 from loop import alert_loop
 
 
@@ -186,6 +187,14 @@ class ClinicalReview(BaseModel):
 class BatchAssessmentRequest(BaseModel):
     assessment_ids: list[str | int] = Field(min_length=1, max_length=50)
 
+
+class CapacitySimulationRequest(BaseModel):
+    horizon_minutes: int = Field(default=60, ge=15, le=480)
+    counters: int = Field(default=5, ge=1, le=30)
+    avg_service_min: float = Field(default=15, gt=0, le=180)
+    arrival_rate_per_hour: float = Field(default=8, ge=0, le=300)
+    surge_factor: float = Field(default=1, ge=0.25, le=5)
+    break_minutes: int = Field(default=0, ge=0, le=120)
 
 
 
@@ -518,6 +527,37 @@ def venue_delay(
         venue_id,
         "delay_min",
         value
+    )
+
+
+# -------------------------
+# OPERATIONAL CAPACITY INTELLIGENCE
+# -------------------------
+
+@app.get("/operations/capacity/{venue_id}")
+def operations_capacity(
+    venue_id: str,
+    authorization: str | None = Header(default=None)
+):
+    require_role(authorization, {"staff", "admin"})
+    return capacity_intelligence.capacity_snapshot(venue_id)
+
+
+@app.post("/operations/simulate/{venue_id}")
+def operations_capacity_simulation(
+    venue_id: str,
+    body: CapacitySimulationRequest,
+    authorization: str | None = Header(default=None)
+):
+    require_role(authorization, {"staff", "admin"})
+    return capacity_intelligence.simulate_capacity(
+        venue_id,
+        body.horizon_minutes,
+        body.counters,
+        body.avg_service_min,
+        body.arrival_rate_per_hour,
+        body.surge_factor,
+        body.break_minutes,
     )
 
 
