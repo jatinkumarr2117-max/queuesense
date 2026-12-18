@@ -104,7 +104,7 @@ def suggest_triage(intake):
             "message": "Insufficient information. A clinician must assess this patient.",
         }
 
-    rule_override = rule_level in (1, 2)
+    rule_override = rule_level in (1, 2, 3)
     if rule_override:
         final_level = min(predicted_level, int(rule_level))
     elif confidence < artifact["confidence_threshold"]:
