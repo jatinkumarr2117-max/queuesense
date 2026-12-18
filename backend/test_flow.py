@@ -234,6 +234,18 @@ def test_http_api_end_to_end(database, monkeypatch):
         patient = joined.json()
         patient_headers = {"Authorization": "Bearer " + patient["access_key"]}
 
+        import fitz
+        pdf = fitz.open()
+        page = pdf.new_page()
+        page.insert_text((72, 72), "Synthetic slip complaint: patient reports mild cough")
+        slip_response = client.post(
+            f"/clinical/intake/{patient['token_id']}/slip",
+            headers=patient_headers,
+            files={"file": ("general-slip.pdf", pdf.tobytes(), "application/pdf")},
+        )
+        assert slip_response.status_code == 200
+        assert "mild cough" in slip_response.json()["extracted_text"]
+
         intake = client.post(
             f"/clinical/intake/{patient['token_id']}",
             headers=patient_headers,
