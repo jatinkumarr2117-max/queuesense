@@ -1,0 +1,19 @@
+.venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*.db
+.env
+.env.*
+
+# Frontend dependencies and build files
+**/node_modules/
+**/dist/
+
+# Keep the safe template in version control
+!.env.example
+
+# Generated ML artifacts
+ml/triage_model.joblib
+ml/model_venue.joblib
+ml/results.png
