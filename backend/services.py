@@ -341,12 +341,16 @@ def customer_status(token_id):
                 ), 6) < ?
                 OR (
                     COALESCE((
-                        SELECT a.triage_level
-                        FROM clinical_assessments a
-                        WHERE a.token_id = t.id
-                          AND a.assessment_status = 'reviewed'
-                        ORDER BY a.updated_at DESC
-                        LIMIT 1
+    SELECT CASE
+                        WHEN a.assessment_status = 'pending_review' THEN 0
+                        WHEN a.assessment_status = 'reviewed'
+                        THEN CAST(a.triage_level AS INTEGER)
+                        ELSE 6
+                    END
+                    FROM clinical_assessments a
+                    WHERE a.token_id = t.id
+                    ORDER BY a.created_at DESC
+                    LIMIT 1
                     ), 6) = ?
                     AND (
                         t.priority > ?
