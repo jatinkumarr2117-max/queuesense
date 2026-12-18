@@ -3,13 +3,13 @@ import type { FormEvent, ReactNode } from 'react'
 import {
   Activity, AlertCircle, ArrowRight, Bell, CheckCircle2, Clock3,
   HeartPulse, LayoutDashboard, LogIn, LogOut, Menu, RefreshCw,
-  ShieldCheck, Stethoscope, Users, X, Building2, UserRound,
+  ShieldCheck, Stethoscope, Users, X, Building2, UserRound, Gauge,
   ClipboardList, Settings, Play, Check, Ticket, MessageSquare,
 } from 'lucide-react'
 import api, { errorMessage } from './api'
 import './App.css'
 
-type Page = 'Dashboard' | 'Patient Intake' | 'Patient Queue' | 'Patient Tracking' | 'Clinician Review' | 'Venue Controls' | 'Safety Rules' | 'Model Evaluation'
+type Page = 'Dashboard' | 'Patient Intake' | 'Patient Queue' | 'Patient Tracking' | 'Clinician Review' | 'Venue Controls' | 'Capacity Intelligence' | 'Safety Rules' | 'Model Evaluation'
 type Venue = { id: string; name: string; status: string; is_open?: boolean | number; notice?: string; delay_min?: number; counters?: number; avg_service?: number }
 type QueueSummary = { venue_id: string; name: string; status: string; notice: string; delay_min: number; waiting: number; serving: number; counters: number }
 type QueueToken = { id: string | number; number: number; name: string; phone: string; priority: number; travel_min: number; status: string; joined_at: string; called_at?: string | null; triage_level?: number | null; department?: string | null; clinical_status?: string | null; red_flag_codes?: string[] }
@@ -21,7 +21,7 @@ type Message = { id: number; text: string; kind: string; created_at: string }
 const pages: { section: string; items: { name: Page; icon: typeof LayoutDashboard }[] }[] = [
   { section: 'WORKSPACE', items: [{ name: 'Dashboard', icon: LayoutDashboard }, { name: 'Patient Intake', icon: ClipboardList }, { name: 'Patient Queue', icon: Users }, { name: 'Patient Tracking', icon: Ticket }] },
   { section: 'CLINICAL', items: [{ name: 'Clinician Review', icon: Stethoscope }] },
-  { section: 'OPERATIONS', items: [{ name: 'Venue Controls', icon: Settings }, { name: 'Safety Rules', icon: ShieldCheck }, { name: 'Model Evaluation', icon: Activity }] },
+  { section: 'OPERATIONS', items: [{ name: 'Venue Controls', icon: Settings }, { name: 'Capacity Intelligence', icon: Gauge }, { name: 'Safety Rules', icon: ShieldCheck }, { name: 'Model Evaluation', icon: Activity }] },
 ]
 const descriptions: Record<Page, string> = {
   Dashboard: 'Live outpatient department operations and queue overview.',
@@ -30,6 +30,7 @@ const descriptions: Record<Page, string> = {
   'Patient Tracking': 'Track a patient token using its secure access key.',
   'Clinician Review': 'Clinician-authenticated assessment review and audit trail.',
   'Venue Controls': 'Manage venue availability, notices and waiting-time delay.',
+  'Capacity Intelligence': 'Operational workload, uncertainty-aware wait estimates and isolated what-if scenarios.',
   'Safety Rules': 'Operational safety boundaries and human oversight.',
   'Model Evaluation': 'What is currently available for model evaluation in this build.',
 }
@@ -327,6 +328,7 @@ function App() {
           {page === 'Clinician Review' && <ClinicianPage token={clinicianToken} setToken={setClinicianToken} />}
           {page === 'Patient Tracking' && activePatient && <ClinicalIntakeForm patient={activePatient} />}
           {page === 'Venue Controls' && <VenuePage venue={selectedVenue} notice={notice} setNotice={setNotice} delay={delay} setDelay={setDelay} update={updateVenue} busy={busy} loggedIn={!!staffToken} />}
+          {page === 'Capacity Intelligence' && <CapacityPage venueId={venueId} loggedIn={!!staffToken} />}
           {page === 'Safety Rules' && <SafetyPage />}
           {page === 'Model Evaluation' && <ModelPage />}
           <footer className="app-footer"><div><span className="footer-dot" />QueueSense Queue Management</div><span>Operational support software · Human oversight required</span></footer>
@@ -419,13 +421,35 @@ function ClinicalIntakeForm({ patient }: { patient: PatientSession }) {
   const [slipFile,setSlipFile]=useState<File|null>(null)
   const [slipBusy,setSlipBusy]=useState(false)
   const [slipWarning,setSlipWarning]=useState('')
+  const [structuredDraft,setStructuredDraft]=useState<Record<string,any>|null>(null)
+  const applyStructuredDraft=()=>{
+    if(!structuredDraft?.fields)return
+    const fields=structuredDraft.fields
+    if(fields.chief_complaint?.value)setComplaint(String(fields.chief_complaint.value).slice(0,12000))
+    if(fields.age_years?.value!=null)setAge(String(fields.age_years.value))
+    if(fields.medications?.value)setMedications(String(fields.medications.value).slice(0,2000))
+    if(fields.allergies?.value)setAllergies(String(fields.allergies.value).slice(0,1000))
+    setVitals(v=>{
+      const next={...v}
+      if(fields.temperature_c?.value!=null)next.temp_c=String(fields.temperature_c.value)
+      if(fields.pulse_bpm?.value!=null)next.pulse_bpm=String(fields.pulse_bpm.value)
+      if(fields.spo2_pct?.value!=null)next.spo2_pct=String(fields.spo2_pct.value)
+      if(fields.blood_pressure?.value){
+        next.bp_systolic=String(fields.blood_pressure.value.systolic)
+        next.bp_diastolic=String(fields.blood_pressure.value.diastolic)
+      }
+      return next
+    })
+    setSlipWarning('Candidates copied into editable fields. Verify every value against the original slip before submitting.')
+  }
   const extractSlip=async()=>{
     if(!slipFile)return
     setSlipBusy(true);setError('');setSlipWarning('')
     try {
       const form=new FormData()
       form.append('file',slipFile)
-      const res=await api.post('/clinical/intake/'+encodeURIComponent(patient.tokenId)+'/slip',form,{headers:{Authorization:'Bearer '+patient.accessKey,'Content-Type':'multipart/form-data'}})
+      const res=await api.post('/clinical/intake/'+encodeURIComponent(patient.tokenId)+'/slip/structured',form,{headers:{Authorization:'Bearer '+patient.accessKey,'Content-Type':'multipart/form-data'}})
+      setStructuredDraft(res.data.structured_draft||null)
       setComplaint(v=>(v ? v+'\n\n[Text extracted from uploaded slip — verify]\n'+res.data.extracted_text : res.data.extracted_text).slice(0,12000))
       setSlipWarning(res.data.warning||'Check the extracted text against the original slip.')
     } catch(e){setError(errorMessage(e))}
@@ -444,7 +468,7 @@ function ClinicalIntakeForm({ patient }: { patient: PatientSession }) {
     finally{setBusy(false)}
   }
   return <section className="panel form-panel clinical-intake"><PanelHeading icon={<HeartPulse size={19}/>} title={'Clinical intake · Token #'+patient.number} subtitle="Record information for clinician review. This form does not generate a diagnosis or automated priority."/>
-    <div className="settings-block"><strong>Upload a general slip (optional)</strong><p>Upload a PDF, PNG or JPEG. Extracted text is added as an editable draft; the file is processed in memory and not stored.</p><div className="clinical-fields"><label>Take a photo of the slip or choose a file<input type="file" accept=".pdf,image/png,image/jpeg" capture="environment" onChange={e=>setSlipFile(e.target.files?.[0]||null)}/></label><button type="button" className="secondary-button" disabled={!slipFile||slipBusy} onClick={()=>void extractSlip()}>{slipBusy?'Extracting…':'Extract text from slip'}</button></div>{slipWarning&&<p className="muted-note">{slipWarning}</p>}</div>
+    <div className="settings-block"><strong>Upload a general slip (optional)</strong><p>Upload a PDF, PNG or JPEG. Extracted text is added as an editable draft; the file is processed in memory and not stored.</p><div className="clinical-fields"><label>Take a photo of the slip or choose a file<input type="file" accept=".pdf,image/png,image/jpeg" capture="environment" onChange={e=>setSlipFile(e.target.files?.[0]||null)}/></label><button type="button" className="secondary-button" disabled={!slipFile||slipBusy} onClick={()=>void extractSlip()}>{slipBusy?'Extracting…':'Extract text from slip'}</button></div>{slipWarning&&<p className="muted-note">{slipWarning}</p>}{structuredDraft&&<div className="settings-block"><strong>Structured extraction candidates · Unverified</strong><p>Only explicit label/value matches are shown. Review each source excerpt before applying.</p>{Object.entries(structuredDraft.fields||{}).filter(([,candidate]:any)=>candidate).map(([key,candidate]:any)=><p key={key}><strong>{key}:</strong> {JSON.stringify(candidate.value)} <span className="muted-note">Source: {candidate.source_excerpt}</span></p>)}<button type="button" className="secondary-button" onClick={applyStructuredDraft}>Copy candidates into editable fields</button></div>}</div>
     <form className="data-form" onSubmit={submit}>
       <label>Chief complaint<textarea required maxLength={12000} value={complaint} onChange={e=>setComplaint(e.target.value)} placeholder="Describe the main reason for visit"/></label>
       <label>Symptoms<textarea value={symptoms} maxLength={4000} onChange={e=>setSymptoms(e.target.value)} placeholder="Symptoms reported by patient"/></label>
@@ -484,14 +508,26 @@ function ClinicianPage({token,setToken}:{token:string;setToken:(s:string)=>void}
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const [status,setStatus]=useState('pending_review')
+  const [batchOverview,setBatchOverview]=useState<{count:number;items:Array<any>;clinical_decisions_made:boolean;message:string}|null>(null)
+  const [batchBusy,setBatchBusy]=useState(false)
   const headers={Authorization:'Bearer '+token}
   const load=async()=>{if(!token)return;try{const r=await api.get<ClinicalAssessment[]>('/clinician/assessments?status='+status,{headers});setRows(r.data)}catch(e){setError(errorMessage(e))}}
+  const runBatchOverview=async()=>{
+    if(!rows.length)return
+    setBatchBusy(true);setError('')
+    try{
+      const assessment_ids=rows.slice(0,50).map(row=>row.id)
+      const r=await api.post('/clinician/assessments/batch',{assessment_ids},{headers})
+      setBatchOverview(r.data)
+    }catch(e){setError(errorMessage(e))}
+    finally{setBatchBusy(false)}
+  }
   useEffect(()=>{void load()},[token,status])
   const login=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setError('');try{const r=await api.post('/auth/clinician/login',{password});sessionStorage.setItem('qs_clinician_token',r.data.access_token);setToken(r.data.access_token);setPassword('')}catch(e){setError(errorMessage(e))}finally{setBusy(false)}}
   const open=async(row:ClinicalAssessment)=>{setBusy(true);setError('');try{const [r,a,s]=await Promise.all([api.get<ClinicalAssessment>('/clinician/assessments/'+row.id,{headers}),api.get('/clinician/assessments/'+row.id+'/audit',{headers}),api.get<ClinicalSuggestion>('/clinician/assessments/'+row.id+'/suggestion',{headers}).catch(()=>null)]);setSelected(r.data);setAudit(a.data);setSuggestion(s?.data?.available?s.data:null);setSuggestionMessage(s?.data?.available===false?s.data.message||'Model is not trained yet.': '');setLevel(String(r.data.triage_level||3));setDepartment(r.data.department||'General Medicine');setFlags(r.data.red_flag_codes||[]);setNote('');setOverride('')}catch(e){setError(errorMessage(e))}finally{setBusy(false)}}
   const submit=async(e:FormEvent)=>{e.preventDefault();if(!selected)return;setBusy(true);setError('');try{await api.post('/clinician/assessments/'+selected.id+'/review',{triage_level:Number(level),department,red_flag_codes:flags,reviewer_note:note,override_reason:override,model_suggestion:suggestion},{headers});setSelected(null);setSuggestion(null);setSuggestionMessage('');await load()}catch(e){setError(errorMessage(e))}finally{setBusy(false)}}
   if(!token)return <section className="panel form-panel auth-panel"><PanelHeading icon={<Stethoscope size={19}/>} title="Clinician sign in" subtitle="Restricted clinical review workspace."/><form className="data-form" onSubmit={login}><label>Clinician password<input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/></label><button className="primary-button" disabled={busy}>{busy?'Signing in…':'Sign in as clinician'}</button><p className="muted-note">The backend must have QS_CLINICIAN_PASSWORD configured. Do not use a shared public password in production.</p></form></section>
-  return <div className="dashboard-grid clinician-grid">{error&&<div className="notice-banner error-banner" role="alert">{error}</div>}<section className="panel"><div className="panel-header"><div><div className="panel-title"><ClipboardList size={19}/><h3>Assessment worklist</h3></div><p>Review intake records submitted by patients.</p></div><button className="secondary-button" onClick={()=>{sessionStorage.removeItem('qs_clinician_token');setToken('');setSelected(null);setSuggestion(null);setSuggestionMessage('')}}><LogOut size={15}/>Sign out</button></div><div className="action-row"><select value={status} onChange={e=>setStatus(e.target.value)}><option value="pending_review">Pending review</option><option value="reviewed">Reviewed</option><option value="all">All assessments</option></select><button className="secondary-button" onClick={()=>void load()}><RefreshCw size={15}/>Refresh</button></div>{rows.length?rows.map(row=><button key={row.id} className={'patient-session '+(selected?.id===row.id?'selected':'')} onClick={()=>void open(row)}><span className="session-token">#{row.token_number}</span><span><strong>{row.patient_name}</strong><small>{row.assessment_status} · {new Date(row.created_at).toLocaleString()}</small></span><ArrowRight size={16}/></button>):<p className="empty-inline">No assessments in this filter.</p>}</section>
+  return <div className="dashboard-grid clinician-grid">{error&&<div className="notice-banner error-banner" role="alert">{error}</div>}<section className="panel"><div className="panel-header"><div><div className="panel-title"><ClipboardList size={19}/><h3>Assessment worklist</h3></div><p>Review intake records submitted by patients.</p></div><button className="secondary-button" onClick={()=>{sessionStorage.removeItem('qs_clinician_token');setToken('');setSelected(null);setSuggestion(null);setSuggestionMessage('')}}><LogOut size={15}/>Sign out</button></div><div className="action-row"><select value={status} onChange={e=>setStatus(e.target.value)}><option value="pending_review">Pending review</option><option value="reviewed">Reviewed</option><option value="all">All assessments</option></select><button className="secondary-button" onClick={()=>void load()}><RefreshCw size={15}/>Refresh</button><button className="secondary-button" disabled={!rows.length||batchBusy} onClick={()=>void runBatchOverview()}>{batchBusy?'Preparing…':'Batch overview (up to 50)'}</button></div>{batchOverview&&<div className="settings-block"><strong>Batch overview · {batchOverview.count} records</strong><p>{batchOverview.message}</p>{batchOverview.items.map((item:any)=><p key={String(item.assessment_id)}>{item.available?<>#{item.token_number} · {item.patient_name} · {item.assessment_status} · {item.intake_complete?'Intake complete':'Missing: '+(item.missing_information||[]).join(', ')}</>:<>Record {String(item.assessment_id)} · {item.error}</>}</p>)}</div>}{rows.length?rows.map(row=><button key={row.id} className={'patient-session '+(selected?.id===row.id?'selected':'')} onClick={()=>void open(row)}><span className="session-token">#{row.token_number}</span><span><strong>{row.patient_name}</strong><small>{row.assessment_status} · {new Date(row.created_at).toLocaleString()}</small></span><ArrowRight size={16}/></button>):<p className="empty-inline">No assessments in this filter.</p>}</section>
   <section className="panel"><PanelHeading icon={<ShieldCheck size={19}/>} title="Clinician assessment" subtitle="Only a qualified clinician may record the assessment and priority."/>
     {selected?<><div className="settings-block"><strong>{selected.patient_name} · Token #{selected.token_number}</strong><p>Chief complaint: {String(selected.intake?.chief_complaint||'Not provided')}</p><p>Symptoms: {String(selected.intake?.symptoms||'Not recorded')}</p><p>History: {String(selected.intake?.medical_history||'Not recorded')}</p><p>Vitals: {JSON.stringify(selected.intake?.vital_signs||{})}</p></div>
     {suggestionMessage&&!suggestion&&<div className="notice-banner warning-banner">{suggestionMessage} Manual clinician review remains available.</div>}
@@ -500,6 +536,65 @@ function ClinicianPage({token,setToken}:{token:string;setToken:(s:string)=>void}
     {selected.assessment_status==='pending_review'?<form className="data-form" onSubmit={submit}><label>Clinician-assigned priority<select value={level} onChange={e=>setLevel(e.target.value)}>{[1,2,3,4,5].map(n=><option key={n} value={n}>Level {n}</option>)}</select></label><label>Department<select value={department} onChange={e=>setDepartment(e.target.value)}>{departments.map(d=><option key={d}>{d}</option>)}</select></label><fieldset className="flag-field"><legend>Red flags identified by clinician</legend>{redFlagOptions.map(f=><label key={f}><input type="checkbox" checked={flags.includes(f)} onChange={e=>setFlags(v=>e.target.checked?[...v,f]:v.filter(x=>x!==f))}/>{f}</label>)}</fieldset><label>Clinical review note<textarea value={note} maxLength={2000} onChange={e=>setNote(e.target.value)}/></label><label>AI override reason {suggestion&&!suggestion.abstained&&((suggestion.triage_level!=null&&Number(level)!==suggestion.triage_level)||(Boolean(suggestion.department)&&department!==suggestion.department))?'(required)':'(optional)'}<textarea value={override} maxLength={1000} required={Boolean(suggestion&&!suggestion.abstained&&((suggestion.triage_level!=null&&Number(level)!==suggestion.triage_level)||(suggestion.department&&department!==suggestion.department)))} onChange={e=>setOverride(e.target.value)}/></label><button className="primary-button" disabled={busy}>Save clinician review</button></form>:<div className="notice-banner success-banner">Reviewed · Level {selected.triage_level} · {selected.department}</div>}
     <div className="message-list"><h4>Audit trail</h4>{audit.map((a,i)=><div className="message-item" key={i}><div><p>{a.action} · {a.actor_role}</p><small>{new Date(a.created_at).toLocaleString()}</small></div></div>)}</div></>:<p className="empty-inline">Select an assessment to review.</p>}
   </section></div>
+}
+
+
+type CapacitySnapshot = {
+  venue_name: string; waiting: number; serving: number; configured_counters: number;
+  counter_utilization_pct: number; average_service_min: number; service_sample_count: number;
+  departments: Array<{ department: string; waiting: number; serving: number; estimated_wait_min: number; wait_range_min: number[]; sample_count: number; estimate_basis: string; confidence: string }>;
+  alerts: Array<{ level: string; code: string; message: string }>;
+  forecast_disclaimer: string;
+}
+type CapacityScenario = {
+  horizon_minutes: number; counters: number; avg_service_min: number;
+  arrival_rate_per_hour: number; surge_factor: number; break_minutes: number;
+}
+type CapacitySimulation = {
+  simulation_only: boolean; live_queue_modified: boolean; projected_arrivals: number;
+  estimated_service_capacity: number; projected_served: number; projected_backlog: number;
+  projected_utilization_pct: number; projected_wait_after_horizon_min: number; disclaimer: string;
+}
+function CapacityPage({venueId,loggedIn}:{venueId:string;loggedIn:boolean}) {
+  const [snapshot,setSnapshot]=useState<CapacitySnapshot|null>(null)
+  const [scenario,setScenario]=useState<CapacityScenario>({horizon_minutes:60,counters:5,avg_service_min:15,arrival_rate_per_hour:8,surge_factor:1,break_minutes:0})
+  const [simulation,setSimulation]=useState<CapacitySimulation|null>(null)
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  const alerts = Array.isArray(snapshot?.alerts) ? snapshot.alerts : []
+  const departments = Array.isArray(snapshot?.departments) ? snapshot.departments : []
+  const load=async()=>{if(!venueId||!loggedIn)return;setBusy(true);setError('');try{const r=await api.get<CapacitySnapshot>('/operations/capacity/'+encodeURIComponent(venueId));setSnapshot(r.data && typeof r.data === 'object' ? r.data : null)}catch(e){setError(errorMessage(e))}finally{setBusy(false)}}
+  useEffect(()=>{setSnapshot(null);setSimulation(null);void load()},[venueId,loggedIn])
+  const runSimulation=async(e:FormEvent)=>{e.preventDefault();if(!venueId)return;setBusy(true);setError('');try{const r=await api.post<CapacitySimulation>('/operations/simulate/'+encodeURIComponent(venueId),scenario);setSimulation(r.data)}catch(e){setError(errorMessage(e))}finally{setBusy(false)}}
+  if(!loggedIn)return <section className="panel"><p className="empty-inline">Staff or administrator sign-in is required. Open Patient Queue to authenticate before viewing operational capacity.</p></section>
+  return <div className="dashboard-content">
+    {error&&<div className="notice-banner error-banner" role="alert">{error}</div>}
+    <section className="metrics-grid">
+      {[{label:'Waiting workload',value:snapshot?.waiting??'—'},{label:'Currently serving',value:snapshot?.serving??'—'},{label:'Counter utilisation',value:snapshot?snapshot.counter_utilization_pct+'%':'—'},{label:'Observed service time',value:snapshot?snapshot.average_service_min+' min':'—'}].map(item=><article className="metric-card" key={item.label}><div className="metric-top"><span>{item.label}</span><div className="metric-icon emerald"><Gauge size={19}/></div></div><div className="metric-value">{item.value}</div><div className="metric-description">Aggregate operational data</div><div className="metric-bottom-line"/></article>)}
+    </section>
+    <section className="panel">
+      <div className="panel-header"><div><div className="panel-title"><Activity size={19}/><h3>Capacity monitor</h3></div><p>{snapshot?.venue_name||'Hospital'} · {snapshot?.configured_counters??'—'} configured counters · {snapshot?.service_sample_count??0} completed service samples</p></div><button className="secondary-button" onClick={()=>void load()} disabled={busy}><RefreshCw size={15}/>Refresh</button></div>
+      {alerts.length ? alerts.map(a=><div className={'notice-banner '+(a.level==='warning'?'warning-banner':'')} key={a.code}><AlertCircle size={17}/>{a.message}</div>) : <p className="empty-inline">No operational congestion rules are currently triggered.</p>}
+      <h4>Department workload and estimated waits</h4>
+      {departments.length ? <div className="table-wrap"><table className="queue-table"><thead><tr><th>Department</th><th>Waiting</th><th>Serving</th><th>Estimated wait</th><th>Confidence</th></tr></thead><tbody>{departments.map(d=><tr key={d.department}><td>{d.department}</td><td>{d.waiting}</td><td>{d.serving}</td><td>{d.estimated_wait_min} min ({Array.isArray(d.wait_range_min) && d.wait_range_min.length >= 2 ? `${d.wait_range_min[0]}–${d.wait_range_min[1]}` : 'range unavailable'} min)</td><td>{d.confidence}</td></tr>)}</tbody></table></div> : <p className="empty-inline">No active department workload.</p>}
+      <p className="muted-note">{snapshot?.forecast_disclaimer||'Wait estimates are operational planning ranges, not guaranteed appointment times.'} Estimates use a venue fallback until at least three completed service samples are available; confidence remains low with fewer than ten samples.</p>
+    </section>
+    <section className="panel form-panel">
+      <PanelHeading icon={<Gauge size={19}/>} title="Digital-twin scenario lab" subtitle="Change assumptions and explore a hypothetical future queue. This does not change live operations."/>
+      <form className="data-form" onSubmit={runSimulation}>
+        <div className="clinical-fields">
+          <label>Forecast horizon (minutes)<input type="number" min="15" max="480" value={scenario.horizon_minutes} onChange={e=>setScenario(s=>({...s,horizon_minutes:Number(e.target.value)}))}/></label>
+          <label>Staffed counters<input type="number" min="1" max="30" value={scenario.counters} onChange={e=>setScenario(s=>({...s,counters:Number(e.target.value)}))}/></label>
+          <label>Average service time (minutes)<input type="number" min="1" max="180" step="0.5" value={scenario.avg_service_min} onChange={e=>setScenario(s=>({...s,avg_service_min:Number(e.target.value)}))}/></label>
+          <label>Arrivals per hour<input type="number" min="0" max="300" step="0.5" value={scenario.arrival_rate_per_hour} onChange={e=>setScenario(s=>({...s,arrival_rate_per_hour:Number(e.target.value)}))}/></label>
+          <label>Demand surge multiplier<input type="number" min="0.25" max="5" step="0.25" value={scenario.surge_factor} onChange={e=>setScenario(s=>({...s,surge_factor:Number(e.target.value)}))}/></label>
+          <label>Break time (minutes)<input type="number" min="0" max="120" value={scenario.break_minutes} onChange={e=>setScenario(s=>({...s,break_minutes:Number(e.target.value)}))}/></label>
+        </div>
+        <button className="primary-button" disabled={busy}>{busy?'Calculating…':'Run isolated scenario'}<ArrowRight size={16}/></button>
+      </form>
+      {simulation&&<div className="settings-block"><strong>Scenario result · Simulation only</strong><div className="patient-stats"><div><span>Projected arrivals</span><strong>{simulation.projected_arrivals}</strong></div><div><span>Estimated service capacity</span><strong>{simulation.estimated_service_capacity}</strong></div><div><span>Projected backlog</span><strong>{simulation.projected_backlog}</strong></div></div><p>Projected counter utilisation: <strong>{simulation.projected_utilization_pct}%</strong> · Estimated wait after horizon: <strong>{simulation.projected_wait_after_horizon_min} min</strong></p><p className="muted-note">{simulation.disclaimer}</p><div className="form-note"><ShieldCheck size={17}/>Live queue modified: no. Scenario inputs are not applied to hospital settings.</div></div>}
+    </section>
+  </div>
 }
 
 export default App

@@ -1,4 +1,4 @@
-from triage_predict import suggest_triage
+from ml.triage_predict import suggest_triage
 
 
 def test_hardcoded_red_flag_escalation_is_applied():

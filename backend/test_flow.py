@@ -331,6 +331,30 @@ def test_http_api_end_to_end(database, monkeypatch):
         assert queue.status_code == 200
         assert queue.json()["tokens"][0]["triage_level"] == 2
 
+        capacity = client.get(
+            "/operations/capacity/govt-hospital-hyderabad",
+            headers=staff_headers,
+        )
+        assert capacity.status_code == 200
+        assert capacity.json()["waiting"] == 1
+        assert capacity.json()["serving"] == 0
+
+        scenario = client.post(
+            "/operations/simulate/govt-hospital-hyderabad",
+            headers=staff_headers,
+            json={
+                "horizon_minutes": 60,
+                "counters": 5,
+                "avg_service_min": 15,
+                "arrival_rate_per_hour": 10,
+                "surge_factor": 2,
+                "break_minutes": 0,
+            },
+        )
+        assert scenario.status_code == 200
+        assert scenario.json()["simulation_only"] is True
+        assert scenario.json()["live_queue_modified"] is False
+
         called = client.post(
             "/call-next/govt-hospital-hyderabad", headers=staff_headers
         )
@@ -499,3 +523,108 @@ def test_clinician_must_explain_override_of_concrete_model_suggestion(database):
     audit = services.clinical_assessment_audit(intake["assessment_id"])
     assert audit[-1]["details"]["model_suggestion"] == suggestion
     assert audit[-1]["details"]["override_reason"] == "Clinical reassessment supports level 4"
+
+
+def test_structured_slip_extraction_returns_unverified_source_grounded_candidates():
+    from document_extraction import extract_structured_fields
+
+    result = extract_structured_fields(
+        "Chief complaint: Fever\nAge: 34 years\nBP: 120/80 mmHg\n"
+        "Pulse: 88 bpm\nTemperature: 37.2 C\nSpO2: 98%\n"
+        "Medications: Paracetamol"
+    )
+    fields = result["fields"]
+    assert fields["chief_complaint"]["value"] == "Fever"
+    assert fields["age_years"]["value"] == 34
+    assert fields["blood_pressure"]["value"] == {
+        "systolic": 120, "diastolic": 80
+    }
+    assert fields["pulse_bpm"]["value"] == 88
+    assert fields["temperature_c"]["value"] == 37.2
+    assert fields["spo2_pct"]["value"] == 98
+    assert fields["medications"]["value"] == "Paracetamol"
+    assert all(
+        item is None or item["verified"] is False
+        for item in fields.values()
+    )
+    assert "triage_level" in result["not_extracted"]
+    assert result["all_candidates_unverified"] is True
+
+
+def test_structured_slip_extraction_does_not_guess_missing_fields():
+    from document_extraction import extract_structured_fields
+
+    result = extract_structured_fields("Patient attended outpatient department.")
+    assert all(value is None for value in result["fields"].values())
+    assert result["all_candidates_unverified"] is True
+
+
+def test_batch_assessment_overview_is_bounded_and_makes_no_clinical_decisions(database):
+    patient = register("Batch Patient", "9990001091")
+    intake = services.create_clinical_intake(
+        patient["token_id"],
+        {"chief_complaint": "Synthetic batch test", "vital_signs": {}},
+    )
+    result = services.batch_assessment_overview([intake["assessment_id"]])
+    assert result["count"] == 1
+    assert result["items"][0]["available"] is True
+    assert result["items"][0]["patient_name"] == "Batch Patient"
+    assert result["items"][0]["intake_complete"] is False
+    assert result["items"][0]["requires_individual_clinician_review"] is True
+    assert result["clinical_decisions_made"] is False
+
+    with pytest.raises(Exception) as duplicate:
+        services.batch_assessment_overview([
+            intake["assessment_id"], intake["assessment_id"]
+        ])
+    assert getattr(duplicate.value, "status_code", None) == 400
+
+    with pytest.raises(Exception) as oversized:
+        services.batch_assessment_overview(list(range(51)))
+    assert getattr(oversized.value, "status_code", None) == 400
+
+
+def test_capacity_snapshot_reports_aggregate_workload_without_patient_identifiers(database):
+    first = register("Capacity Patient One", "9990001191")
+    second = register("Capacity Patient Two", "9990001192")
+    services.create_clinical_intake(
+        first["token_id"],
+        {"chief_complaint": "Synthetic complaint", "vital_signs": {}},
+    )
+    snapshot = __import__("capacity_intelligence").capacity_snapshot(
+        "govt-hospital-hyderabad"
+    )
+    assert snapshot["waiting"] == 2
+    assert snapshot["serving"] == 0
+    assert snapshot["configured_counters"] == 5
+    assert snapshot["service_sample_count"] == 0
+    assert snapshot["departments"][0]["estimate_basis"] == "venue_configured_fallback"
+    assert "patient_name" not in snapshot
+    assert "token_id" not in snapshot
+
+
+def test_capacity_simulation_is_read_only_and_bounds_projected_backlog(database):
+    patient = register("Simulation Patient", "9990001193")
+    before = services.public_queue("govt-hospital-hyderabad")
+    result = __import__("capacity_intelligence").simulate_capacity(
+        "govt-hospital-hyderabad",
+        60, 2, 10, 20, 2, 0,
+    )
+    after = services.public_queue("govt-hospital-hyderabad")
+    assert result["simulation_only"] is True
+    assert result["live_queue_modified"] is False
+    assert result["projected_arrivals"] == 40
+    assert result["projected_backlog"] == 29
+    assert before["waiting"] == after["waiting"] == 1
+    assert patient["token_id"]
+
+
+def test_capacity_simulation_handles_zero_arrivals_and_breaks(database):
+    result = __import__("capacity_intelligence").simulate_capacity(
+        "govt-hospital-hyderabad",
+        60, 5, 15, 0, 1, 60,
+    )
+    assert result["projected_arrivals"] == 0
+    assert result["estimated_service_capacity"] == 0
+    assert result["projected_backlog"] == 0
+    assert result["projected_utilization_pct"] == 0
