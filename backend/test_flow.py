@@ -186,13 +186,23 @@ def test_legacy_integer_id_database_remains_compatible(database):
     assert pending["triage_level"] is None
 
     services.review_clinical_assessment(
-        intake["assessment_id"], 1, "Emergency/Casualty",
+        intake["assessment_id"], 4, "General Medicine",
         ["RF_TEST"], "Legacy database review", "", "clinician"
     )
     audit = services.clinical_assessment_audit(intake["assessment_id"])
     assert audit[-1]["actor_role"] == "clinician"
-    assert audit[-1]["details"]["new_triage_level"] == 1
+    assert audit[-1]["details"]["new_triage_level"] == 4
+
+    urgent = register("Legacy Urgent Patient", "9990001009")
+    urgent_intake = services.create_clinical_intake(
+        urgent["token_id"],
+        {"chief_complaint": "Synthetic urgent test", "vital_signs": {}},
+    )
+    services.review_clinical_assessment(
+        urgent_intake["assessment_id"], 1, "Emergency/Casualty",
+        [], "Level one", "", "clinician"
+    )
 
     called = services.call_next("clinic-raman")
-    assert called["called"]["id"] == patient["token_id"]
+    assert called["called"]["id"] == urgent["token_id"]
 
