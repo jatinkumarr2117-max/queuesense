@@ -106,6 +106,16 @@ app.add_middleware(
 )
 
 
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()"
+    return response
+
+
 # -------------------------
 # REQUEST MODELS
 # -------------------------
@@ -217,7 +227,7 @@ def staff_login(
         ""
     )
 
-    if not expected or not hmac.compare_digest(body.password, expected):
+    if not expected or not hmac.compare_digest(body.password.encode('utf-8'), expected.encode('utf-8')):
         raise HTTPException(
             401,
             "Incorrect staff password or staff password is not configured"
@@ -250,7 +260,7 @@ def admin_login(
         ""
     )
 
-    if not expected or not hmac.compare_digest(body.password, expected):
+    if not expected or not hmac.compare_digest(body.password.encode('utf-8'), expected.encode('utf-8')):
         raise HTTPException(
             401,
             "Incorrect admin password or admin password is not configured"
@@ -565,7 +575,7 @@ def reset(
 def clinician_login(body: Login, request: Request):
     rate_limit(request, "clinician-login", 5)
     expected = os.getenv("QS_CLINICIAN_PASSWORD", "")
-    if not expected or not hmac.compare_digest(body.password, expected):
+    if not expected or not hmac.compare_digest(body.password.encode('utf-8'), expected.encode('utf-8')):
         raise HTTPException(401, "Clinician password is incorrect or not configured")
     return {
         "access_token": make_session("clinician"),
