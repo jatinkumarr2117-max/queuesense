@@ -1766,3 +1766,55 @@ button, .nav-item, .patient-session { -webkit-tap-highlight-color: transparent; 
   background: #b4534b;
   box-shadow: 0 0 0 4px rgba(180, 83, 75, .10);
 }
+
+
+/* =========================================================
+   QUEUESENSE — HIGH-CONTRAST DATA ENTRY FIELDS
+   Keep the ivory/sage interface; make editable controls
+   visibly distinct with dark ink on a warm, solid surface.
+========================================================= */
+.app-shell input:not([type="checkbox]):not([type="radio]):not([type="range]),
+.app-shell textarea,
+.app-shell select,
+.app-shell .clinical-fields input,
+.app-shell .clinical-fields select {
+  color: #183b2d !important;
+  -webkit-text-fill-color: #183b2d;
+  caret-color: #176b50;
+  background: #fffefa !important;
+  border: 1px solid #b8cbb8 !important;
+  box-shadow: inset 0 1px 2px rgba(35, 67, 46, .045);
+  opacity: 1;
+}
+.app-shell input::placeholder,
+.app-shell textarea::placeholder {
+  color: #718276 !important;
+  -webkit-text-fill-color: #718276;
+  opacity: 1;
+}
+.app-shell input:focus,
+.app-shell textarea:focus,
+.app-shell select:focus {
+  color: #153b2b !important;
+  -webkit-text-fill-color: #153b2b;
+  background: #ffffff !important;
+  border-color: #397b58 !important;
+  outline: 3px solid rgba(57, 123, 88, .16);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 1px rgba(57, 123, 88, .12);
+}
+.app-shell input:disabled,
+.app-shell textarea:disabled,
+.app-shell select:disabled {
+  color: #64756a !important;
+  -webkit-text-fill-color: #64756a;
+  background: #edf1e9 !important;
+  cursor: not-allowed;
+}
+.app-shell input:-webkit-autofill,
+.app-shell input:-webkit-autofill:hover,
+.app-shell input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #183b2d !important;
+  box-shadow: 0 0 0 1000px #fffefa inset !important;
+  caret-color: #176b50;
+}
