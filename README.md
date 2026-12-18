@@ -43,7 +43,7 @@ python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 API health: http://127.0.0.1:8000/health
 API documentation: http://127.0.0.1:8000/docs
 
-For scanned slip images/PDFs, install the Tesseract OCR executable on Windows and add its install directory to PATH before starting the backend. Text-based PDFs do not require Tesseract.
+For scanned slip images/PDFs, install the Tesseract OCR executable on Windows and add its install directory to PATH before starting the backend. For Hindi slips, install the Hindi traineddata pack and set QS_TESSERACT_LANG=eng+hin in .env. Text-based PDFs do not require Tesseract.
 
 ### 3. Frontend
 
