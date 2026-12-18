@@ -1,4 +1,5 @@
 import joblib
+from pathlib import Path
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")  # lets charts save without a window
@@ -7,7 +8,12 @@ from lightgbm import LGBMRegressor
 from sklearn.metrics import mean_absolute_error
 from sklearn.model_selection import train_test_split
 
-from simulate import make_data, FEATURES
+try:
+    from .simulate import make_data, FEATURES
+except ImportError:
+    from simulate import make_data, FEATURES
+
+BASE_DIR = Path(__file__).resolve().parent
 
 df = make_data()
 X = df[FEATURES]
@@ -37,7 +43,7 @@ improvement = (baseline_mae - ml_mae) / baseline_mae * 100
 print(f"Improvement:  {improvement:.0f}%")
 
 # Save the trained model for the backend
-joblib.dump(model, "model.joblib")
+joblib.dump(model, BASE_DIR / "model.joblib")
 print("Saved model.joblib")
 
 # Chart for the judges
@@ -56,5 +62,5 @@ ax[1].barh(np.array(FEATURES)[order], imp[order], color="#1D9E75")
 ax[1].set_title("What the model pays attention to")
 
 plt.tight_layout()
-plt.savefig("results.png", dpi=150)
+plt.savefig(BASE_DIR / "results.png", dpi=150)
 print("Saved results.png")

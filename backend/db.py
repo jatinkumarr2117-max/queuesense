@@ -74,11 +74,55 @@ def init():
             created_at TEXT NOT NULL
         );
 
+        CREATE TABLE IF NOT EXISTS clinical_assessments(
+            id TEXT PRIMARY KEY,
+            token_id TEXT NOT NULL,
+            intake_json TEXT NOT NULL,
+            assessment_status TEXT NOT NULL DEFAULT 'pending_review',
+            triage_level INTEGER,
+            department TEXT,
+            red_flag_codes TEXT NOT NULL DEFAULT '[]',
+            confidence REAL,
+            override_reason TEXT,
+            reviewer_role TEXT,
+            reviewer_note TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_clinical_assessments_status
+        ON clinical_assessments(assessment_status, created_at);
+
+        CREATE TABLE IF NOT EXISTS clinical_assessment_audit(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            assessment_id TEXT NOT NULL,
+            action TEXT NOT NULL,
+            actor_role TEXT NOT NULL,
+            details_json TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+
         CREATE INDEX IF NOT EXISTS idx_tokens_queue
         ON tokens(venue_id, status, priority DESC, number);
 
         CREATE INDEX IF NOT EXISTS idx_messages_token
         ON messages(token_id, id);
+
+        CREATE TABLE IF NOT EXISTS patient_observations(
+            id TEXT PRIMARY KEY,
+            token_id TEXT NOT NULL,
+            observed_at TEXT NOT NULL,
+            actor_role TEXT NOT NULL,
+            vital_signs_json TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            staff_concern INTEGER NOT NULL DEFAULT 0,
+            concern_note TEXT NOT NULL DEFAULT '',
+            acknowledged_at TEXT,
+            acknowledged_by TEXT
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_patient_observations_token_time
+        ON patient_observations(token_id, observed_at DESC);
         """)
 
         # Add the access-key column to older databases safely.
@@ -94,27 +138,16 @@ def init():
                 "ALTER TABLE tokens ADD COLUMN access_key_hash TEXT"
             )
 
+        # Only the Government Hospital is exposed for new registrations.
+        # Existing legacy venue rows and their tokens/messages are deliberately
+        # retained so historical records remain accessible.
         venues = [
             (
-                "clinic-raman",
-                "Dr. Raman's Clinic",
-                "Clinic",
-                2,
-                5
-            ),
-            (
-                "lab-sharma",
-                "Sharma Pathology Lab",
-                "Laboratory",
-                2,
-                4
-            ),
-            (
-                "aadhaar-ward5",
-                "Aadhaar Centre, Ward 5",
-                "Service Centre",
-                3,
-                6
+                "govt-hospital-hyderabad",
+                "Government Hospital, Hyderabad",
+                "Hospital",
+                5,
+                15
             )
         ]
 
