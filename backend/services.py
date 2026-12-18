@@ -960,8 +960,16 @@ def clinical_assessment_audit(assessment_id):
                 "action": row["action"],
                 "actor_role": row["clinician_id"],
                 "details": {
-                    "previous_triage_level": row["previous_triage_level"],
-                    "new_triage_level": row["new_triage_level"],
+                    "previous_triage_level": (
+                        int(row["previous_triage_level"])
+                        if str(row["previous_triage_level"] or "").isdigit()
+                        else None
+                    ),
+                    "new_triage_level": (
+                        int(row["new_triage_level"])
+                        if str(row["new_triage_level"] or "").isdigit()
+                        else None
+                    ),
                     "reason": row["reason"],
                 },
                 "created_at": row["created_at"],
