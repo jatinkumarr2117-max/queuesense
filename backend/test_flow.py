@@ -36,6 +36,20 @@ def test_only_government_hospital_is_exposed(database):
     assert [venue["id"] for venue in venues] == ["govt-hospital-hyderabad"]
     assert venues[0]["name"] == "Government Hospital, Hyderabad"
 
+
+def test_legacy_venue_is_not_open_for_new_registrations(database):
+    with db.connect() as connection:
+        connection.execute(
+            """
+            INSERT INTO venues(id, name, kind, counters, avg_service)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            ("legacy-clinic", "Legacy Clinic", "Clinic", 1, 5),
+        )
+    with pytest.raises(Exception) as exc:
+        services.join("legacy-clinic", "Legacy Patient", "9990001099")
+    assert getattr(exc.value, "status_code", None) == 404
+
 def test_patient_registration_and_duplicate_protection(database):
     patient = register("Test Patient", "9990001001")
     assert patient["token_id"]
