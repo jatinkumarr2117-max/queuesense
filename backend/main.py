@@ -660,12 +660,46 @@ def clinician_assessment_suggestion(
 ):
     require_role(authorization, {"clinician", "admin"})
     assessment = services.get_clinical_assessment(assessment_id)
+    quality = assessment.get("intake_quality") or {}
+    missing = quality.get("missing_information") or []
+
+    # The current experimental baseline requires age for its rule calculations.
+    # Do not pass an incomplete record into it or silently impute an age.
+    if "age_years" in missing:
+        return {
+            "available": True,
+            "triage_level": None,
+            "department": None,
+            "red_flag_codes": [],
+            "confidence": None,
+            "department_confidence": None,
+            "model_version": None,
+            "prediction_source": "abstained_before_model",
+            "reason_codes": ["MISSING_REQUIRED_AGE"],
+            "safety_triggers": [],
+            "abstained": True,
+            "abstention_reason": "Age is missing; the experimental baseline cannot safely evaluate this record.",
+            "missing_information": missing,
+            "message": "Insufficient information. Obtain and verify the missing information; clinician assessment is required."
+        }
+
     try:
         from ml.triage_predict import suggest_triage
-        return suggest_triage(assessment["intake"])
+        suggestion = suggest_triage(assessment["intake"])
+        suggestion["missing_information"] = missing
+        suggestion["intake_complete"] = quality.get("complete", False)
+        suggestion["clinical_validation"] = (
+            "Synthetic-data decision support only; not clinically validated. "
+            "Model probability is not clinical certainty."
+        )
+        return suggestion
     except (FileNotFoundError, ModuleNotFoundError) as exc:
         return {
             "available": False,
+            "prediction_source": "model_unavailable",
+            "abstained": True,
+            "abstention_reason": "The experimental model artifact is unavailable.",
+            "missing_information": missing,
             "message": str(exc)
         }
 

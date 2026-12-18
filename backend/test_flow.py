@@ -399,3 +399,103 @@ def test_login_rate_limiter_rejects_excess_attempts(database):
     with pytest.raises(Exception) as exc:
         main.rate_limit(request, "test-rate-limit", limit=2, window=60)
     assert getattr(exc.value, "status_code", None) == 429
+
+
+def test_clinical_intake_reports_missing_information_without_filling_values(database):
+    patient = register("Incomplete Intake Patient", "9990001013")
+    result = services.create_clinical_intake(
+        patient["token_id"],
+        {
+            "chief_complaint": "Synthetic test complaint",
+            "symptoms": "",
+            "age_years": None,
+            "vital_signs": {"spo2_pct": 98},
+        },
+    )
+    quality = result["intake_quality"]
+    assert quality["complete"] is False
+    assert "age_years" in quality["missing_information"]
+    assert "vital_signs.bp_systolic" in quality["missing_information"]
+    assert "vital_signs.pulse_bpm" in quality["missing_information"]
+
+    detail = services.get_clinical_assessment(result["assessment_id"])
+    assert detail["intake"].get("age_years") is None
+    assert detail["intake_quality"] == quality
+
+
+@pytest.mark.parametrize(
+    "vitals",
+    [
+        {"spo2_pct": 101},
+        {"pulse_bpm": -1},
+        {"temp_c": 99},
+        {"bp_systolic": 80, "bp_diastolic": 100},
+        {"pulse_bpm": "not-a-number"},
+        {"respiratory_rate": float("inf")},
+    ],
+)
+def test_clinical_intake_rejects_implausible_or_malformed_vitals(database, vitals):
+    from fastapi import HTTPException
+
+    patient = register("Invalid Vitals Patient", "9990001014")
+    with pytest.raises(HTTPException) as exc:
+        services.create_clinical_intake(
+            patient["token_id"],
+            {"chief_complaint": "Synthetic test", "vital_signs": vitals},
+        )
+    assert exc.value.status_code == 400
+
+
+def test_clinical_intake_accepts_broadly_plausible_measurements(database):
+    patient = register("Valid Vitals Patient", "9990001015")
+    result = services.create_clinical_intake(
+        patient["token_id"],
+        {
+            "chief_complaint": "Synthetic test",
+            "age_years": 35,
+            "vital_signs": {
+                "bp_systolic": 120,
+                "bp_diastolic": 80,
+                "pulse_bpm": 72,
+                "temp_c": 36.8,
+                "spo2_pct": 98,
+                "respiratory_rate": 16,
+            },
+        },
+    )
+    assert result["intake_quality"]["complete"] is True
+    assert result["intake_quality"]["missing_information"] == []
+
+
+def test_clinician_must_explain_override_of_concrete_model_suggestion(database):
+    from fastapi import HTTPException
+
+    patient = register("Override Reason Patient", "9990001016")
+    intake = services.create_clinical_intake(
+        patient["token_id"],
+        {"chief_complaint": "Synthetic complaint", "age_years": 30, "vital_signs": {}},
+    )
+    suggestion = {
+        "available": True,
+        "triage_level": 3,
+        "department": "General Medicine",
+        "abstained": False,
+        "prediction_source": "synthetic_ml_model",
+    }
+    with pytest.raises(HTTPException) as exc:
+        services.review_clinical_assessment(
+            intake["assessment_id"], 4, "General Medicine", [],
+            "Clinician review", "", "clinician", suggestion
+        )
+    assert exc.value.status_code == 400
+    assert "override reason" in exc.value.detail.lower()
+
+    result = services.review_clinical_assessment(
+        intake["assessment_id"], 4, "General Medicine", [],
+        "Clinician review", "Clinical reassessment supports level 4",
+        "clinician", suggestion
+    )
+    assert result["assessment_status"] == "reviewed"
+    audit = services.clinical_assessment_audit(intake["assessment_id"])
+    assert audit[-1]["details"]["model_suggestion"] == suggestion
+    assert audit[-1]["details"]["override_reason"] == "Clinical reassessment supports level 4"
