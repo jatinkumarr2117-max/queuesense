@@ -1773,7 +1773,7 @@ button, .nav-item, .patient-session { -webkit-tap-highlight-color: transparent; 
    Keep the ivory/sage interface; make editable controls
    visibly distinct with dark ink on a warm, solid surface.
 ========================================================= */
-.app-shell input:not([type="checkbox]):not([type="radio]):not([type="range]),
+.app-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
 .app-shell textarea,
 .app-shell select,
 .app-shell .clinical-fields input,
