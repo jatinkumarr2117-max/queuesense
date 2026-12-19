@@ -204,6 +204,16 @@ class ClinicalReassessment(BaseModel):
     reason: str = Field(min_length=1, max_length=1000)
 
 
+class BulkPatientRecord(BaseModel):
+    name: str = Field(min_length=2, max_length=60)
+    phone: str = Field(min_length=7, max_length=15)
+    travel_min: int = Field(default=15, ge=0, le=180)
+
+
+class BulkRegistrationRequest(BaseModel):
+    records: list[BulkPatientRecord] = Field(min_length=1, max_length=50)
+
+
 class DepartmentTransferRequest(BaseModel):
     department: str = Field(min_length=2, max_length=100)
     reason: str = Field(min_length=5, max_length=1000)
@@ -592,6 +602,18 @@ def operations_capacity_simulation(
 # -------------------------
 # ADVANCED OPERATIONAL WORKFLOWS
 # -------------------------
+
+@app.post("/staff/bulk-register/{venue_id}")
+def staff_bulk_register(
+    venue_id: str,
+    body: BulkRegistrationRequest,
+    request: Request,
+    authorization: str | None = Header(default=None)
+):
+    require_role(authorization, {"staff", "admin"})
+    rate_limit(request, "bulk-register", 3)
+    return advanced_operations.bulk_register(venue_id, body.records)
+
 
 @app.get("/operations/history/{venue_id}")
 def operations_history(
