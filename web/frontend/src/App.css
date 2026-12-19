@@ -2448,3 +2448,175 @@ button, .nav-item, .patient-session { -webkit-tap-highlight-color: transparent; 
 @media (prefers-reduced-motion: reduce) {
   .app-shell::before, .dashboard-hero, .dashboard-hero::before, .panel::before, .metric-card::before, .hero-ring-outer, .hero-ring-middle, .metric-card { animation:none !important; transition:none !important; }
 }
+
+
+/* =========================================================
+   NEON OBSIDIAN — QueueSense dark / electric-green theme
+   ========================================================= */
+:root {
+  color-scheme: dark;
+  --qs-bg: #070b09;
+  --qs-surface: #101713;
+  --qs-surface-2: #151e18;
+  --qs-line: rgba(90,255,112,.17);
+  --qs-green: #39ff14;
+  --qs-green-soft: #a5ff91;
+  --qs-green-deep: #00c853;
+  --qs-text: #eaf3ec;
+  --qs-muted: #91a198;
+}
+html, body, #root { background:#070b09 !important; color:var(--qs-text); }
+body {
+  background:
+    radial-gradient(ellipse at 12% 0%,rgba(57,255,20,.075),transparent 32%),
+    radial-gradient(ellipse at 88% 18%,rgba(0,200,83,.055),transparent 34%),
+    #070b09 !important;
+}
+.app-shell {
+  color:var(--qs-text) !important;
+  background:
+    radial-gradient(ellipse at 72% 4%,rgba(57,255,20,.065),transparent 34%),
+    linear-gradient(145deg,#070b09 0%,#0a100c 52%,#080d0a 100%) !important;
+}
+.app-shell::before {
+  background:
+    radial-gradient(ellipse at 22% 12%,rgba(57,255,20,.10),transparent 30%),
+    radial-gradient(ellipse at 82% 40%,rgba(0,200,83,.075),transparent 34%) !important;
+  opacity:.7 !important;
+}
+.sidebar, .app-sidebar, aside {
+  background:linear-gradient(180deg,#090f0b 0%,#0d1510 100%) !important;
+  border-color:rgba(76,255,101,.15) !important;
+}
+.topbar {
+  background:rgba(8,13,10,.86) !important;
+  border-color:rgba(76,255,101,.13) !important;
+  backdrop-filter:blur(20px);
+}
+.page-content { color:var(--qs-text) !important; }
+.panel, .metric-card, .connection-banner, .patient-session, .message-item, .queue-row,
+.patient-stats > div, .token-hero, .form-note, .hero-visual, .pulse-meter {
+  color:var(--qs-text) !important;
+  background:linear-gradient(145deg,rgba(20,29,23,.97),rgba(12,19,15,.98)) !important;
+  border:1px solid var(--qs-line) !important;
+  box-shadow:0 16px 42px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.035) !important;
+}
+.panel::before, .metric-card::before, .connection-banner::before {
+  background:
+    repeating-linear-gradient(116deg,transparent 0 18%,rgba(57,255,20,.025) 21%,rgba(165,255,145,.13) 23%,rgba(0,200,83,.07) 26%,transparent 31% 49%),
+    linear-gradient(108deg,transparent 34%,rgba(57,255,20,.075) 46%,transparent 57%) !important;
+  filter:blur(13px);
+}
+.panel::after, .metric-card::after {
+  background:radial-gradient(ellipse 48% 54% at 12% 0%,rgba(57,255,20,.10),transparent 72%),linear-gradient(112deg,transparent 30%,rgba(165,255,145,.045) 49%,transparent 67%) !important;
+}
+.panel:hover, .metric-card:hover {
+  border-color:rgba(57,255,20,.52) !important;
+  box-shadow:0 24px 58px rgba(0,0,0,.42),0 0 28px rgba(57,255,20,.09),inset 0 1px rgba(255,255,255,.07) !important;
+}
+.panel-title, .panel-title h3, .panel-header h3,
+.metric-value, .patient-session strong, .message-item p,
+.patient-stats strong, .token-hero strong, .empty-state h4,
+.pulse-stat-row strong, .pulse-meter-head strong,
+.queue-panel-statline strong { color:#effff0 !important; }
+.panel-header > div > p, .metric-top, .metric-description,
+.patient-session small, .message-item small, .patient-stats span,
+.safety-list span, .safety-note, .muted-note, .empty-state p,
+.empty-inline, .panel-footer, .app-footer, .pulse-stat-row span,
+.pulse-meter-foot, .hero-copy > p, .hero-trust, .hero-visual-label,
+.hero-visual-bottom span, .hero-bottom-line { color:#91a198 !important; }
+.metric-icon.emerald, .metric-icon.purple {
+  color:var(--qs-green) !important;
+  background:rgba(57,255,20,.10) !important;
+  border-color:rgba(57,255,20,.18) !important;
+}
+.metric-icon.champagne { color:#c7ffd0 !important; background:rgba(0,200,83,.10) !important; }
+.metric-icon.red { color:#ff9b91 !important; background:rgba(255,80,80,.10) !important; }
+.metric-bottom-line { background:linear-gradient(90deg,#39ff14,#00c853,transparent) !important; }
+.dashboard-hero {
+  border-color:rgba(57,255,20,.24) !important;
+  background:
+    radial-gradient(ellipse at 82% 45%,rgba(57,255,20,.15),transparent 40%),
+    radial-gradient(ellipse at 12% 0%,rgba(0,200,83,.10),transparent 36%),
+    linear-gradient(118deg,#101a13 0%,#09110c 63%,#0d1911 100%) !important;
+  box-shadow:0 28px 75px rgba(0,0,0,.42),0 0 40px rgba(57,255,20,.035),inset 0 1px rgba(255,255,255,.07) !important;
+}
+.dashboard-hero::before {
+  background:repeating-linear-gradient(117deg,transparent 0 22%,rgba(57,255,20,.025) 25%,rgba(165,255,145,.12) 27%,rgba(0,200,83,.055) 30%,transparent 35% 53%) !important;
+}
+.hero-kicker, .hero-copy h3 em, .hero-trust svg { color:var(--qs-green) !important; }
+.hero-copy h3 { color:#f1fff2 !important; }
+.hero-live-pulse, .hero-visual-live i, .hero-bottom-status i {
+  background:var(--qs-green) !important;
+  box-shadow:0 0 0 4px rgba(57,255,20,.12),0 0 18px rgba(57,255,20,.85) !important;
+}
+.hero-visual { border-color:rgba(57,255,20,.20) !important; background:linear-gradient(145deg,rgba(57,255,20,.055),rgba(255,255,255,.018)) !important; }
+.hero-ring { border-color:rgba(57,255,20,.20) !important; }
+.hero-ring-middle { border-color:rgba(57,255,20,.32) !important; box-shadow:0 0 35px rgba(57,255,20,.08),inset 0 0 30px rgba(57,255,20,.045) !important; }
+.hero-ring-inner { border-color:rgba(165,255,145,.34) !important; box-shadow:0 0 40px rgba(57,255,20,.12) !important; }
+.hero-ring-core span, .hero-ring-core small { color:#a4b6a9 !important; }
+.hero-ring-core strong { color:#f1fff2 !important; text-shadow:0 0 30px rgba(57,255,20,.20) !important; }
+.hero-orbit-dot, .hero-orbit-dot-a, .hero-orbit-dot-b, .hero-orbit-dot-c {
+  background:var(--qs-green) !important;
+  box-shadow:0 0 0 5px rgba(57,255,20,.10),0 0 20px rgba(57,255,20,.7) !important;
+}
+.hero-visual-bottom strong { color:#effff0 !important; }
+.hero-util-track i, .pulse-meter-track i { background:linear-gradient(90deg,#00c853,#39ff14) !important; box-shadow:0 0 14px rgba(57,255,20,.45) !important; }
+.hero-primary, .primary-button {
+  color:#061008 !important;
+  background:linear-gradient(115deg,#a5ff91 0%,#39ff14 54%,#00c853 100%) !important;
+  border:1px solid rgba(165,255,145,.72) !important;
+  box-shadow:0 10px 28px rgba(0,0,0,.30),0 0 22px rgba(57,255,20,.16),inset 0 1px rgba(255,255,255,.55) !important;
+}
+.hero-primary:hover, .primary-button:hover { box-shadow:0 14px 34px rgba(0,0,0,.36),0 0 30px rgba(57,255,20,.30) !important; }
+.hero-secondary, .secondary-button {
+  color:#dfffe2 !important;
+  background:rgba(57,255,20,.055) !important;
+  border-color:rgba(57,255,20,.25) !important;
+}
+.hero-secondary:hover, .secondary-button:hover { background:rgba(57,255,20,.11) !important; border-color:rgba(57,255,20,.48) !important; }
+.text-button { color:#8dff79 !important; }
+.text-button:hover { color:#c4ffb9 !important; }
+.app-shell label { color:#d4e2d8 !important; }
+.app-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.app-shell textarea, .app-shell select, .app-shell .clinical-fields input,
+.app-shell .clinical-fields select {
+  color:#eaf3ec !important; -webkit-text-fill-color:#eaf3ec;
+  background:#111b14 !important; border:1px solid rgba(57,255,20,.20) !important;
+  border-radius:11px !important;
+}
+.app-shell input::placeholder, .app-shell textarea::placeholder { color:#74877b !important; -webkit-text-fill-color:#74877b; }
+.app-shell input:focus, .app-shell textarea:focus, .app-shell select:focus {
+  background:#142019 !important; border-color:#39ff14 !important;
+  outline:3px solid rgba(57,255,20,.13) !important;
+  box-shadow:0 0 0 1px rgba(57,255,20,.12),0 0 18px rgba(57,255,20,.07) !important;
+}
+.queue-table { color:#eaf3ec !important; }
+.queue-table th { color:#baffae !important; background:rgba(57,255,20,.075) !important; }
+.queue-table td { color:#dce9df !important; border-color:rgba(57,255,20,.12) !important; }
+.queue-table tbody tr:hover { background:rgba(57,255,20,.055) !important; }
+.patient-session:hover, .patient-session.selected, .queue-row:hover {
+  background:rgba(57,255,20,.075) !important; border-color:rgba(57,255,20,.32) !important;
+}
+.patient-stats > div, .message-item, .queue-panel-statline > div,
+.pulse-stat-row, .pulse-meter {
+  background:rgba(57,255,20,.035) !important;
+  border-color:rgba(57,255,20,.13) !important;
+}
+.pulse-stat-icon { color:var(--qs-green) !important; background:rgba(57,255,20,.09) !important; }
+.safety-list strong { color:#baffae !important; }
+.empty-icon { color:var(--qs-green) !important; background:rgba(57,255,20,.08) !important; border-color:rgba(57,255,20,.16) !important; }
+.panel-footer, .app-footer { border-color:rgba(57,255,20,.12) !important; }
+.token-hero { background:linear-gradient(145deg,rgba(57,255,20,.09),rgba(12,25,16,.88)) !important; border-color:rgba(57,255,20,.20) !important; }
+.form-note { background:rgba(57,255,20,.055) !important; border-color:rgba(57,255,20,.16) !important; }
+.status-pill.serving, .status-pill.open { color:#061008 !important; background:#39ff14 !important; }
+.status-pill.waiting { color:#171306 !important; background:#f2d66d !important; }
+.status-pill.done { color:#d8e7dc !important; background:#26372d !important; border:1px solid rgba(145,161,152,.25) !important; }
+.status-pill.cancelled, .status-pill.noshow, .danger-button { color:#ffe5e3 !important; background:#4a201f !important; border-color:#8d3935 !important; }
+.safety-callout { background:rgba(242,214,109,.045) !important; border-color:rgba(242,214,109,.17) !important; }
+.safety-callout > svg { color:#f2d66d !important; }
+.safety-callout strong { color:#f2e8c3 !important; }
+.safety-callout p { color:#b8b5a2 !important; }
+@media (prefers-reduced-motion: reduce) {
+  .panel::before, .metric-card::before, .dashboard-hero::before { animation:none !important; }
+}
