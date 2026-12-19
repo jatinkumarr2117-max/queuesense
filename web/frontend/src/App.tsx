@@ -660,6 +660,7 @@ type OperationalHistory = {
 function CapacityPage({venueId,loggedIn}:{venueId:string;loggedIn:boolean}) {
   const [snapshot,setSnapshot]=useState<CapacitySnapshot|null>(null)
   const [history,setHistory]=useState<OperationalHistory|null>(null)
+  const [historyDays,setHistoryDays]=useState(30)
   const [historyBusy,setHistoryBusy]=useState(false)
   const [historyError,setHistoryError]=useState('')
   const [scenario,setScenario]=useState<CapacityScenario>({horizon_minutes:60,counters:5,avg_service_min:15,arrival_rate_per_hour:8,surge_factor:1,break_minutes:0})
@@ -672,11 +673,12 @@ function CapacityPage({venueId,loggedIn}:{venueId:string;loggedIn:boolean}) {
   const loadHistory=async()=>{
     if(!venueId||!loggedIn){setHistory(null);return}
     setHistoryBusy(true);setHistoryError('')
-    try{const r=await api.get<OperationalHistory>('/operations/history/'+encodeURIComponent(venueId),{params:{days:30}});setHistory(r.data)}
+    try{const r=await api.get<OperationalHistory>('/operations/history/'+encodeURIComponent(venueId),{params:{days:historyDays}});setHistory(r.data)}
     catch(e){setHistoryError(errorMessage(e))}
     finally{setHistoryBusy(false)}
   }
-  useEffect(()=>{setSnapshot(null);setSimulation(null);setHistory(null);void load();void loadHistory()},[venueId,loggedIn])
+  useEffect(()=>{setSnapshot(null);setSimulation(null);void load()},[venueId,loggedIn])
+  useEffect(()=>{setHistory(null);void loadHistory()},[venueId,loggedIn,historyDays])
   const runSimulation=async(e:FormEvent)=>{e.preventDefault();if(!venueId)return;setBusy(true);setError('');try{const r=await api.post<CapacitySimulation>('/operations/simulate/'+encodeURIComponent(venueId),scenario);setSimulation(r.data)}catch(e){setError(errorMessage(e))}finally{setBusy(false)}}
   if(!loggedIn)return <section className="panel"><p className="empty-inline">Staff or administrator sign-in is required. Open Patient Queue to authenticate before viewing operational capacity.</p></section>
   return <div className="dashboard-content">
@@ -704,7 +706,7 @@ function CapacityPage({venueId,loggedIn}:{venueId:string;loggedIn:boolean}) {
       <p className="muted-note">{snapshot?.forecast_disclaimer||'Wait estimates are operational planning ranges, not guaranteed appointment times.'} Estimates use a venue fallback until at least three completed service samples are available; confidence remains low with fewer than ten samples.</p><p className="muted-note">{snapshot?.experimental_ml_wait_notice}</p>
     </section>
     <section className="panel history-panel">
-      <div className="panel-header"><div><div className="panel-title"><Activity size={19}/><h3>Historical flow intelligence</h3></div><p>Daily aggregate activity over the last 30 days. No patient identifiers are exposed.</p></div><button className="secondary-button" onClick={()=>void loadHistory()} disabled={historyBusy}><RefreshCw size={15}/>{historyBusy?'Loading…':'Refresh history'}</button></div>
+      <div className="panel-header"><div><div className="panel-title"><Activity size={19}/><h3>Historical flow intelligence</h3></div><p>Daily aggregate activity over the last {historyDays} days. No patient identifiers are exposed.</p></div><div className="action-row"><label>History window<select value={historyDays} onChange={e=>setHistoryDays(Number(e.target.value))}><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option></select></label><button className="secondary-button" onClick={()=>void loadHistory()} disabled={historyBusy}><RefreshCw size={15}/>{historyBusy?'Loading…':'Refresh history'}</button></div>
       {historyError&&<div className="notice-banner error-banner" role="alert">{historyError}</div>}
       {history&&<><div className="history-total-grid">
         <div><span>Registered</span><strong>{history.totals.registered}</strong></div>
@@ -712,7 +714,7 @@ function CapacityPage({venueId,loggedIn}:{venueId:string;loggedIn:boolean}) {
         <div><span>Cancelled</span><strong>{history.totals.cancelled}</strong></div>
       </div>
       <div className="history-chart" role="img" aria-label="Daily registrations and completed visits for the last 30 days">
-        {history.daily.filter((day,index)=>index%2===0||index===history.daily.length-1).map(day=>{
+        {history.daily.filter((day,index)=>index%Math.max(1,Math.ceil(history.daily.length/15))===0||index===history.daily.length-1).map(day=>{
           const maximum=Math.max(1,...history.daily.map(item=>Math.max(item.registered,item.completed)))
           return <div className="history-day" key={day.date} title={day.date+': '+day.registered+' registered, '+day.completed+' completed'}>
             <span className="history-day-label">{day.date.slice(5)}</span>
@@ -725,6 +727,7 @@ function CapacityPage({venueId,loggedIn}:{venueId:string;loggedIn:boolean}) {
       {history.departments.length?<div className="table-wrap"><table className="queue-table"><thead><tr><th>Department</th><th>Patients</th><th>Completed</th></tr></thead><tbody>{history.departments.map(item=><tr key={item.department}><td>{item.department}</td><td>{item.patients}</td><td>{item.completed}</td></tr>)}</tbody></table></div>:<p className="empty-inline">No historical department activity in this period.</p>}
       <p className="muted-note">{history.privacy} {history.limitations}</p></>}
       {!history&&historyBusy&&<p className="empty-inline">Loading aggregate operational history…</p>}
+    </div></div>
     </section>
     <section className="panel form-panel">
       <PanelHeading icon={<Gauge size={19}/>} title="Digital-twin scenario lab" subtitle="Change assumptions and explore a hypothetical future queue. This does not change live operations."/>
