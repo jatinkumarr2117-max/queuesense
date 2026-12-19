@@ -65,6 +65,18 @@ def transfer_department(assessment_id, department, reason, actor_role):
             """,
             (str(assessment_id), actor_role, json.dumps(details, ensure_ascii=False), now),
         )
+        connection.execute(
+            """
+            INSERT INTO messages (token_id, venue_id, text, kind, created_at)
+            VALUES (?, ?, ?, 'info', ?)
+            """,
+            (
+                str(row["token_id"]),
+                row["venue_id"],
+                f"Your care destination has been updated to {department}. Please follow the hospital staff's instructions.",
+                now,
+            ),
+        )
 
     return {
         "ok": True,
