@@ -44,6 +44,16 @@ clinical governance, or infrastructure work.
 - Added a historical flow panel to Capacity Intelligence with daily activity
   bars, period totals and department activity.
 
+### ML inference resilience and response caching
+
+- The optional LightGBM wait-time artifact now loads lazily, so an absent model
+  does not prevent importing the separate ML API.
+- Model health reports a degraded state when the artifact is unavailable;
+  prediction requests return a controlled service-unavailable response.
+- Non-finite model outputs are rejected rather than exposed as estimates.
+- Sensitive authentication, patient credential and intake responses receive
+  no-store cache headers from the main API.
+
 ### SQLite backup and verification utilities
 
 - Added `scripts/backup_database.py`, which uses SQLite's online backup API
