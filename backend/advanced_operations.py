@@ -16,6 +16,7 @@ def bulk_register(venue_id, records):
 
     Patient access keys are returned once to the authenticated staff caller;
     callers must hand them to the matching patient through a private channel.
+    Successful rows commit independently. Never retry a timed-out batch blindly.
     """
     if not 1 <= len(records) <= 50:
         raise HTTPException(400, "Submit between 1 and 50 patient records")
@@ -44,6 +45,14 @@ def bulk_register(venue_id, records):
                 "row": index,
                 "ok": False,
                 "error": str(exc.detail),
+            })
+        except Exception:
+            # Do not expose SQL errors, stack traces, or other internals through
+            # an endpoint that may be handling patient registration data.
+            results.append({
+                "row": index,
+                "ok": False,
+                "error": "Registration failed for this row due to an internal error. Contact an administrator before retrying the batch.",
             })
 
     succeeded = sum(1 for item in results if item["ok"])
