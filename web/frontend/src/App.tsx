@@ -628,7 +628,7 @@ function ClinicianPage({token,setToken}:{token:string;setToken:(s:string)=>void}
       <button className="secondary-button" disabled={transferBusy||!transferReason.trim()||transferDepartment===selected.department}>{transferBusy?'Recording transfer…':'Record department transfer'}</button>
       <p className="muted-note">The transfer is restricted to clinicians/administrators and is added to the assessment audit trail. The server rejects inactive patients and unchanged departments.</p>
     </form>}
-    <div className="message-list"><h4>Audit trail</h4>{audit.map((a,i)=><div className="message-item" key={i}><div><p>{a.action} · {a.actor_role}</p><small>{new Date(a.created_at).toLocaleString()}</small></div></div>)}</div></>:<p className="empty-inline">Select an assessment to review.</p>}
+    <div className="message-list"><h4>Audit trail</h4>{audit.map((a,i)=><div className="message-item" key={i}><div><p>{a.action} · {a.actor_role}</p>{a.action==='department_transfer'&&<small>{String(a.details?.previous_department||'Unassigned')} → {String(a.details?.new_department||'')} · {String(a.details?.reason||'No reason returned')}</small>}<small>{new Date(a.created_at).toLocaleString()}</small></div></div>)}</div></>:<p className="empty-inline">Select an assessment to review.</p>}
   </section></div>
 }
 
