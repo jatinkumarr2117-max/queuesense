@@ -4,7 +4,6 @@ These workflows are deliberately operational: department reassignment is
 clinician-authorised and audited, while historical analytics return aggregates
 only. They do not make clinical decisions.
 """
-import json
 from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
