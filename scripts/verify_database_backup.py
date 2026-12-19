@@ -26,7 +26,7 @@ def main():
     if not path.is_file():
         parser.error(f"Backup does not exist: {path}")
 
-    connection = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+    connection = sqlite3.connect(path.as_uri() + '?mode=ro', uri=True)
     try:
         integrity = connection.execute("PRAGMA integrity_check").fetchone()[0]
         tables = {
