@@ -1,9 +1,9 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 try:
-    from .predict import predict_wait
+    from .predict import predict_wait, _load_model
 except ImportError:
-    from predict import predict_wait
+    from predict import predict_wait, _load_model
 
 app = FastAPI(title="QueueSense ML")
 @app.get("/")
@@ -20,10 +20,26 @@ class WaitRequest(BaseModel):
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    try:
+        _load_model()
+    except FileNotFoundError:
+        return {"status": "degraded", "model_available": False}
+    except Exception:
+        return {"status": "degraded", "model_available": False}
+    return {"status": "ok", "model_available": True}
 
 @app.post("/predict")
 def predict(r: WaitRequest):
-    minutes = predict_wait(r.hour, r.weekday, r.queue_length, r.counters,
-                           r.priority_share, r.recent_service_time)
-    return {"minutes": minutes, "model": "lightgbm-v1"}
+    try:
+        minutes = predict_wait(r.hour, r.weekday, r.queue_length, r.counters,
+                               r.priority_share, r.recent_service_time)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Wait-time model is unavailable.") from exc
+    return {
+        "minutes": minutes,
+        "model": "lightgbm-synthetic-experiment-v1",
+        "clinical_use": False,
+        "notice": "Operational experiment only; not a validated patient ETA or clinical priority.",
+    }
