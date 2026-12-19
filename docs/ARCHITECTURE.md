@@ -92,3 +92,17 @@ Never commit `.env`, database files, or real patient data. Use `.env.example` as
 - Docker: the root Dockerfile builds the frontend, installs backend/triage dependencies, trains the ML artifacts in the image, and starts Uvicorn.
 
 See the root README for exact commands and `docs/IMPLEMENTATION_AUDIT.md` for implemented boundaries and remaining gaps.
+
+## 7. Advancement workflows
+
+### Department reassignment
+
+The protected clinician transfer endpoint updates the department on a reviewed assessment for an active waiting/serving token. It requires a reason, preserves the clinician-assigned triage level, and inserts a `department_transfer` event in the existing clinical audit table. The action is operational reassignment only; it does not independently change clinical priority.
+
+### Historical operations
+
+The staff/admin historical endpoint aggregates token activity by UTC calendar day and latest recorded department. It returns counts and timestamp-derived average durations only; patient names, phone numbers and token identifiers are excluded. Results are descriptive historical aggregates, not validated forecasts or clinical performance measures.
+
+### Backup handling
+
+The SQLite backup utility uses the online backup API to include committed WAL state in a consistent snapshot. The companion verifier opens the snapshot read-only and checks SQLite integrity plus required tables. Restore drills, off-site retention and disaster-recovery procedures remain deployment responsibilities.
