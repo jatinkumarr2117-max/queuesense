@@ -32,6 +32,7 @@ from auth import (
 import services
 import capacity_intelligence
 import observations
+import advanced_operations
 from loop import alert_loop
 
 
@@ -201,6 +202,11 @@ class ClinicalReassessment(BaseModel):
     red_flag_codes: list[str] = Field(default_factory=list, max_length=30)
     reviewer_note: str = Field(default="", max_length=2000)
     reason: str = Field(min_length=1, max_length=1000)
+
+
+class DepartmentTransferRequest(BaseModel):
+    department: str = Field(min_length=2, max_length=100)
+    reason: str = Field(min_length=5, max_length=1000)
 
 
 class BatchAssessmentRequest(BaseModel):
@@ -580,6 +586,32 @@ def operations_capacity_simulation(
         body.arrival_rate_per_hour,
         body.surge_factor,
         body.break_minutes,
+    )
+
+
+# -------------------------
+# ADVANCED OPERATIONAL WORKFLOWS
+# -------------------------
+
+@app.get("/operations/history/{venue_id}")
+def operations_history(
+    venue_id: str,
+    days: int = 30,
+    authorization: str | None = Header(default=None)
+):
+    require_role(authorization, {"staff", "admin"})
+    return advanced_operations.operational_history(venue_id, days)
+
+
+@app.post("/clinician/assessments/{assessment_id}/transfer")
+def clinician_department_transfer(
+    assessment_id: str,
+    body: DepartmentTransferRequest,
+    authorization: str | None = Header(default=None)
+):
+    session = require_role(authorization, {"clinician", "admin"})
+    return advanced_operations.transfer_department(
+        assessment_id, body.department, body.reason, session["role"]
     )
 
 
