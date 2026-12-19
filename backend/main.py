@@ -124,7 +124,8 @@ async def add_security_headers(request: Request, call_next):
     response.headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()"
     if request.url.path.startswith((
         "/auth/", "/join", "/status/", "/messages/",
-        "/clinical/", "/staff/bulk-register/"
+        "/clinical/", "/clinician/", "/staff/", "/operations/",
+        "/observations/", "/call-next/", "/finish/"
     )):
         response.headers["Cache-Control"] = "no-store, max-age=0"
         response.headers["Pragma"] = "no-cache"
