@@ -325,7 +325,7 @@ function App() {
           {error && <div className="notice-banner error-banner" role="alert"><AlertCircle size={18} />{error}<button onClick={() => setError('')} aria-label="Dismiss error"><X size={16} /></button></div>}
           {success && <div className="notice-banner success-banner" role="status"><CheckCircle2 size={18} />{success}<button onClick={() => setSuccess('')} aria-label="Dismiss message"><X size={16} /></button></div>}
           {page === 'Dashboard' && <Dashboard summary={summary} queue={staffQueue} loggedIn={!!staffToken} onNavigate={navigate} />}
-          {page === 'Patient Intake' && <section className="panel form-panel"><PanelHeading icon={<UserRound size={19} />} title="New patient registration" subtitle="Create a queue token for the selected venue." /><form className="data-form" onSubmit={registerPatient}><label>Patient full name<input value={formName} onChange={e => setFormName(e.target.value)} minLength={2} maxLength={60} required placeholder="Enter patient name" /></label><label>Mobile number<input value={formPhone} onChange={e => setFormPhone(e.target.value)} minLength={7} maxLength={15} required inputMode="tel" placeholder="Phone number" /></label><label>Estimated travel time (minutes)<input type="number" min="0" max="180" value={travelMin} onChange={e => setTravelMin(e.target.value)} required /></label><div className="form-note"><ShieldCheck size={17} />The backend validates registration and issues a private patient access key. Keep that key confidential.</div><button className="primary-button" type="submit" disabled={busy || !venueId}>{busy ? 'Registering…' : 'Register and generate token'}<ArrowRight size={17} /></button></form></section>}
+          {page === 'Patient Intake' && <section className="panel form-panel"><PanelHeading icon={<UserRound size={19} />} title="New patient registration" subtitle="Create a queue token for the selected venue." /><form className="data-form" onSubmit={registerPatient}><label>Patient full name<input value={formName} onChange={e => setFormName(e.target.value)} minLength={2} maxLength={60} required placeholder="Enter patient name" /></label><label>Mobile number<input value={formPhone} onChange={e => setFormPhone(e.target.value)} minLength={7} maxLength={15} required inputMode="tel" placeholder="Phone number" /></label><label>Estimated travel time (minutes)<input type="number" min="0" max="180" value={travelMin} onChange={e => setTravelMin(e.target.value)} required /></label><div className="form-note"><ShieldCheck size={17} />The backend validates registration and issues a private patient access key. Keep that key confidential.</div><button className="primary-button" type="submit" disabled={busy || !venueId}>{busy ? 'Registering…' : 'Register and generate token'}<ArrowRight size={17} /></button></form></section>}<BulkRegistrationPanel venueId={venueId} loggedIn={!!staffToken} />
           {page === 'Patient Queue' && <QueuePage loggedIn={!!staffToken} password={loginPassword} setPassword={setLoginPassword} login={login} loginBusy={loginBusy} role={staffRole} setRole={setStaffRole} queue={staffQueue} summary={summary} waiting={waitingTokens} serving={servingTokens} busy={busy} callNext={callNext} finishToken={finishToken} />}
           {page === 'Patient Tracking' && <TrackingPage patients={patients} active={activePatient} status={patientStatus} messages={messages} busy={busy} choose={choosePatient} action={patientAction} />}
           {page === 'Clinician Review' && <ClinicianPage token={clinicianToken} setToken={setClinicianToken} />}
@@ -744,6 +744,53 @@ function CapacityPage({venueId,loggedIn}:{venueId:string;loggedIn:boolean}) {
       {simulation&&<div className="settings-block"><strong>Scenario result · Simulation only</strong><div className="patient-stats"><div><span>Projected arrivals</span><strong>{simulation.projected_arrivals}</strong></div><div><span>Estimated service capacity</span><strong>{simulation.estimated_service_capacity}</strong></div><div><span>Projected backlog</span><strong>{simulation.projected_backlog}</strong></div></div><p>Projected counter utilisation: <strong>{simulation.projected_utilization_pct}%</strong> · Estimated wait after horizon: <strong>{simulation.projected_wait_after_horizon_min} min</strong></p><p className="muted-note">{simulation.disclaimer}</p><div className="form-note"><ShieldCheck size={17}/>Live queue modified: no. Scenario inputs are not applied to hospital settings.</div></div>}
     </section>
   </div>
+}
+
+
+type BulkRegistrationResponse = {
+  submitted:number; created:number; rejected:number; warning:string;
+  results:Array<{row:number;ok:boolean;token_id?:string;token_number?:number;access_key?:string;error?:string}>
+}
+function BulkRegistrationPanel({venueId,loggedIn}:{venueId:string;loggedIn:boolean}) {
+  const [csv,setCsv]=useState('')
+  const [result,setResult]=useState<BulkRegistrationResponse|null>(null)
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  const submit=async(event:FormEvent)=>{
+    event.preventDefault()
+    if(!venueId)return
+    setBusy(true);setError('');setResult(null)
+    try{
+      const lines=csv.split(/\r?\n/).map(line=>line.trim()).filter(Boolean)
+      const data=lines.filter((line,index)=>!(index===0&&/^name\s*,/i.test(line)))
+      if(!data.length)throw new Error('Add at least one patient row.')
+      if(data.length>50)throw new Error('A batch can contain at most 50 patients.')
+      const records=data.map((line,index)=>{
+        const [name,phone,travel]=line.split(',').map(value=>value.trim())
+        if(!name||!phone)throw new Error('Row '+(index+1)+' must contain name and phone.')
+        const travel_min=travel?Number(travel):15
+        if(!Number.isInteger(travel_min)||travel_min<0||travel_min>180)throw new Error('Row '+(index+1)+' has an invalid travel time.')
+        return {name,phone,travel_min}
+      })
+      const response=await api.post<BulkRegistrationResponse>('/staff/bulk-register/'+encodeURIComponent(venueId),{records})
+      setResult(response.data)
+    }catch(e){setError(e instanceof Error?e.message:errorMessage(e))}
+    finally{setBusy(false)}
+  }
+  return <section className="panel form-panel bulk-registration-panel">
+    <PanelHeading icon={<Users size={19}/>} title="Staff bulk registration" subtitle="Register up to 50 patients in one submission. Individual row outcomes are returned."/>
+    {!loggedIn?<p className="empty-inline">Staff or administrator sign-in is required. Open Patient Queue to authenticate before using bulk registration.</p>:<>
+      <form className="data-form" onSubmit={submit}>
+        <label>Patient rows · CSV<textarea value={csv} onChange={e=>setCsv(e.target.value)} rows={6} placeholder={'Name,Phone,Travel minutes\nAarav Kumar,9876543210,15\nMira Shah,9876543211,20'} required/></label>
+        <p className="muted-note">Use one patient per line: name, phone, travel minutes. Do not include commas inside names. Leave travel time blank to use 15 minutes. Maximum 50 rows.</p>
+        {error&&<div className="notice-banner error-banner" role="alert">{error}</div>}
+        <button className="primary-button" disabled={busy||!csv.trim()}>{busy?'Registering batch…':'Register patient batch'}<ArrowRight size={16}/></button>
+      </form>
+      {result&&<div className="settings-block"><strong>Batch result · {result.created} created · {result.rejected} rejected</strong><p className="muted-note">{result.warning}</p>
+        <div className="bulk-result-list">{result.results.map(item=><div className="message-item" key={item.row}><div><p><strong>CSV row {item.row}</strong> · {item.ok?'Token #'+item.token_number:'Rejected'}</p>{item.ok?<p className="bulk-access-key"><span>One-time patient access key</span><code>{item.access_key}</code></p>:<small>{item.error}</small>}</div><span className={'status-pill '+(item.ok?'done':'cancelled')}>{item.ok?'Created':'Rejected'}</span></div>)}</div>
+      </div>}
+    </>}
+  </section>
 }
 
 export default App
