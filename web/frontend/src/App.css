@@ -2811,3 +2811,24 @@ body {
 @media (prefers-reduced-motion:reduce) {
   .panel::before,.metric-card::before,.dashboard-hero::before { animation:none !important; }
 }
+
+
+/* Historical operational analytics */
+.history-total-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+.history-total-grid>div{display:flex;flex-direction:column;gap:5px;padding:15px 17px;border:1px solid rgba(198,126,154,.18);border-radius:16px;background:rgba(255,248,251,.72)}
+.history-total-grid span{font-size:.76rem;color:var(--muted,#777);font-weight:600;letter-spacing:.03em}
+.history-total-grid strong{font-size:1.55rem;color:var(--ink,#30232a);font-variant-numeric:tabular-nums}
+.history-chart{height:150px;display:grid;grid-template-columns:repeat(15,minmax(0,1fr));align-items:end;gap:7px;padding:12px 8px 0;border-bottom:1px solid rgba(90,65,75,.14);overflow:hidden}
+.history-day{height:100%;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:7px}
+.history-day-label{font-size:.62rem;color:var(--muted,#777);white-space:nowrap}
+.history-bar-pair{height:112px;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:3px}
+.history-bar-pair i{display:block;width:min(42%,12px);min-height:2px;border-radius:5px 5px 2px 2px}
+.history-registered{background:linear-gradient(180deg,#e99ab7,#c86e94)}
+.history-completed{background:linear-gradient(180deg,#8bc8ae,#4b9b7c)}
+.history-legend{display:flex;gap:18px;justify-content:flex-end;margin:12px 0 22px;color:var(--muted,#777);font-size:.78rem}
+.history-legend span{display:flex;align-items:center;gap:7px}
+.history-legend i{width:9px;height:9px;border-radius:3px;display:inline-block}
+.history-registered-key{background:#d783a3}
+.history-completed-key{background:#68ad91}
+@media(max-width:600px){.history-total-grid{gap:7px}.history-total-grid>div{padding:12px 10px}.history-total-grid strong{font-size:1.25rem}.history-chart{gap:3px;padding-inline:2px}.history-day-label{font-size:.55rem}.history-bar-pair{height:100px}}
+@media(prefers-reduced-motion:reduce){.history-panel *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
