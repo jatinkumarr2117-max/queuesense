@@ -12,6 +12,53 @@ from fastapi import HTTPException
 from db import connect
 
 
+def bulk_register(venue_id, records):
+    """Register a bounded batch with per-record outcomes.
+
+    Patient access keys are returned once to the authenticated staff caller;
+    callers must hand them to the matching patient through a private channel.
+    """
+    if not 1 <= len(records) <= 50:
+        raise HTTPException(400, "Submit between 1 and 50 patient records")
+
+    from services import join
+
+    results = []
+    for index, record in enumerate(records, start=1):
+        try:
+            created = join(
+                venue_id,
+                record.name,
+                record.phone,
+                False,
+                record.travel_min,
+            )
+            results.append({
+                "row": index,
+                "ok": True,
+                "token_id": str(created["token_id"]),
+                "token_number": created["number"],
+                "access_key": created["access_key"],
+            })
+        except HTTPException as exc:
+            results.append({
+                "row": index,
+                "ok": False,
+                "error": str(exc.detail),
+            })
+
+    succeeded = sum(1 for item in results if item["ok"])
+    return {
+        "venue_id": venue_id,
+        "submitted": len(records),
+        "created": succeeded,
+        "rejected": len(records) - succeeded,
+        "one_time_credentials": True,
+        "results": results,
+        "warning": "Access keys are bearer credentials. Deliver each key privately to the matching patient and do not save or share the response publicly. Successful rows are committed independently; do not blindly retry the whole batch.",
+    }
+
+
 def transfer_department(assessment_id, department, reason, actor_role):
     department = str(department or "").strip()
     reason = str(reason or "").strip()
