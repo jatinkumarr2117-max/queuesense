@@ -9,11 +9,13 @@ WAL contents are included in a transactionally consistent snapshot.
 import argparse
 import os
 import sqlite3
+from dotenv import load_dotenv
 from datetime import datetime, timezone
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+load_dotenv(ROOT / '.env')
 
 
 def main():
@@ -32,7 +34,7 @@ def main():
     if destination.exists():
         parser.error(f"Refusing to overwrite existing backup: {destination}")
 
-    source_connection = sqlite3.connect(f"file:{source.as_posix()}?mode=ro", uri=True, timeout=30)
+    source_connection = sqlite3.connect(source.as_uri() + '?mode=ro', uri=True, timeout=30)
     destination_connection = sqlite3.connect(destination, timeout=30)
     try:
         source_connection.backup(destination_connection)
