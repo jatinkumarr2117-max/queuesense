@@ -104,13 +104,10 @@ def transfer_department(assessment_id, department, reason, actor_role):
             "reason": reason,
             "token_number": row["number"],
         }
-        connection.execute(
-            """
-            INSERT INTO clinical_assessment_audit
-                (assessment_id, action, actor_role, details_json, created_at)
-            VALUES (?, 'department_transfer', ?, ?, ?)
-            """,
-            (str(assessment_id), actor_role, json.dumps(details, ensure_ascii=False), now),
+        from services import write_clinical_audit
+        write_clinical_audit(
+            connection, str(assessment_id), "department_transfer",
+            actor_role, details, now
         )
         connection.execute(
             """
