@@ -754,6 +754,7 @@ type BulkRegistrationResponse = {
 function BulkRegistrationPanel({venueId,loggedIn}:{venueId:string;loggedIn:boolean}) {
   const [csv,setCsv]=useState('')
   const [result,setResult]=useState<BulkRegistrationResponse|null>(null)
+  const [showAccessKeys,setShowAccessKeys]=useState(false)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const submit=async(event:FormEvent)=>{
@@ -774,6 +775,7 @@ function BulkRegistrationPanel({venueId,loggedIn}:{venueId:string;loggedIn:boole
       })
       const response=await api.post<BulkRegistrationResponse>('/staff/bulk-register/'+encodeURIComponent(venueId),{records})
       setResult(response.data)
+      setShowAccessKeys(false)
     }catch(e){setError(e instanceof Error?e.message:errorMessage(e))}
     finally{setBusy(false)}
   }
@@ -786,8 +788,8 @@ function BulkRegistrationPanel({venueId,loggedIn}:{venueId:string;loggedIn:boole
         {error&&<div className="notice-banner error-banner" role="alert">{error}</div>}
         <button className="primary-button" disabled={busy||!csv.trim()}>{busy?'Registering batch…':'Register patient batch'}<ArrowRight size={16}/></button>
       </form>
-      {result&&<div className="settings-block"><strong>Batch result · {result.created} created · {result.rejected} rejected</strong><p className="muted-note">{result.warning}</p>
-        <div className="bulk-result-list">{result.results.map(item=><div className="message-item" key={item.row}><div><p><strong>CSV row {item.row}</strong> · {item.ok?'Token #'+item.token_number:'Rejected'}</p>{item.ok?<p className="bulk-access-key"><span>One-time patient access key</span><code>{item.access_key}</code></p>:<small>{item.error}</small>}</div><span className={'status-pill '+(item.ok?'done':'cancelled')}>{item.ok?'Created':'Rejected'}</span></div>)}</div>
+      {result&&<div className="settings-block"><div className="panel-header"><strong>Batch result · {result.created} created · {result.rejected} rejected</strong><div className="action-row"><button type="button" className="secondary-button" onClick={()=>setShowAccessKeys(value=>!value)}>{showAccessKeys?'Hide access keys':'Reveal access keys'}</button><button type="button" className="secondary-button" onClick={()=>{setResult(null);setShowAccessKeys(false)}}>Clear results</button></div></div><p className="muted-note">{result.warning}</p>
+        <div className="bulk-result-list">{result.results.map(item=><div className="message-item" key={item.row}><div><p><strong>CSV row {item.row}</strong> · {item.ok?'Token #'+item.token_number:'Rejected'}</p>{item.ok?<p className="bulk-access-key"><span>One-time patient access key</span><code>{showAccessKeys?item.access_key:'Hidden — reveal to hand to the patient'}</code></p>:<small>{item.error}</small>}</div><span className={'status-pill '+(item.ok?'done':'cancelled')}>{item.ok?'Created':'Rejected'}</span></div>)}</div>
       </div>}
     </>}
   </section>
