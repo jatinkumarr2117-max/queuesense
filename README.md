@@ -43,6 +43,7 @@
 ### Patient registration and tracking
 
 - Patient registration creates a queue token and a one-time access key.
+- Staff and administrators can submit up to 50 patient registrations in a batch. Each row reports success or validation/conflict failure; successful patient access keys are returned once for private handoff. Batch registration is rate-limited and is not yet idempotent, so do not blindly retry a timed-out batch.
 - The backend stores a hash of the access key rather than the raw key.
 - Patients can view their token status, queue position, estimated wait, and messages.
 - Patients can confirm their presence or cancel their token.
