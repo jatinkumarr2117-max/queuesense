@@ -2344,7 +2344,7 @@ button, .nav-item, .patient-session { -webkit-tap-highlight-color: transparent; 
 .hero-copy h3 em { color:#c6dfa5; font-style:normal; text-shadow:0 8px 35px rgba(162,209,139,.17); }
 .hero-copy > p { max-width:540px; margin:0; color:#b8cbb3; font-size:14px; line-height:1.8; }
 .hero-actions { display:flex; flex-wrap:wrap; gap:11px; margin-top:25px; }
-.hero-primary, .hero-secondary { display:inline-flex; align-items:center; justify-content:center; gap:10px; min-height:45px; padding:0 17px; border-radius:12px; font:700 12px inherit; cursor:pointer; }
+.hero-primary, .hero-secondary { display:inline-flex; align-items:center; justify-content:center; gap:10px; min-height:45px; padding:0 17px; border-radius:12px; font-family:inherit; font-size:12px; font-weight:700; cursor:pointer; }
 .hero-secondary { color:#e4edda; border:1px solid rgba(199,224,176,.24); background:rgba(184,216,159,.08); transition:background .2s,border-color .2s,transform .2s; }
 .hero-secondary:hover { transform:translateY(-2px); background:rgba(184,216,159,.14); border-color:rgba(215,236,189,.42); }
 .hero-trust { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-top:23px; color:#9fb79f; font-size:10px; }
