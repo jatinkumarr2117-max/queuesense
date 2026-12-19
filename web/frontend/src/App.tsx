@@ -625,8 +625,19 @@ type CapacitySimulation = {
   estimated_service_capacity: number; projected_served: number; projected_backlog: number;
   projected_utilization_pct: number; projected_wait_after_horizon_min: number; disclaimer: string;
 }
+type OperationalHistory = {
+  period_days: number;
+  totals: { registered: number; completed: number; cancelled: number };
+  daily: Array<{ date: string; registered: number; completed: number; cancelled: number; average_wait_min: number | null; average_service_min: number | null }>;
+  departments: Array<{ department: string; patients: number; completed: number }>;
+  privacy: string;
+  limitations: string;
+}
 function CapacityPage({venueId,loggedIn}:{venueId:string;loggedIn:boolean}) {
   const [snapshot,setSnapshot]=useState<CapacitySnapshot|null>(null)
+  const [history,setHistory]=useState<OperationalHistory|null>(null)
+  const [historyBusy,setHistoryBusy]=useState(false)
+  const [historyError,setHistoryError]=useState('')
   const [scenario,setScenario]=useState<CapacityScenario>({horizon_minutes:60,counters:5,avg_service_min:15,arrival_rate_per_hour:8,surge_factor:1,break_minutes:0})
   const [simulation,setSimulation]=useState<CapacitySimulation|null>(null)
   const [busy,setBusy]=useState(false)
@@ -634,7 +645,14 @@ function CapacityPage({venueId,loggedIn}:{venueId:string;loggedIn:boolean}) {
   const alerts = Array.isArray(snapshot?.alerts) ? snapshot.alerts : []
   const departments = Array.isArray(snapshot?.departments) ? snapshot.departments : []
   const load=async()=>{if(!venueId||!loggedIn)return;setBusy(true);setError('');try{const r=await api.get<CapacitySnapshot>('/operations/capacity/'+encodeURIComponent(venueId));setSnapshot(r.data && typeof r.data === 'object' ? r.data : null)}catch(e){setError(errorMessage(e))}finally{setBusy(false)}}
-  useEffect(()=>{setSnapshot(null);setSimulation(null);void load()},[venueId,loggedIn])
+  const loadHistory=async()=>{
+    if(!venueId||!loggedIn){setHistory(null);return}
+    setHistoryBusy(true);setHistoryError('')
+    try{const r=await api.get<OperationalHistory>('/operations/history/'+encodeURIComponent(venueId),{params:{days:30}});setHistory(r.data)}
+    catch(e){setHistoryError(errorMessage(e))}
+    finally{setHistoryBusy(false)}
+  }
+  useEffect(()=>{setSnapshot(null);setSimulation(null);setHistory(null);void load();void loadHistory()},[venueId,loggedIn])
   const runSimulation=async(e:FormEvent)=>{e.preventDefault();if(!venueId)return;setBusy(true);setError('');try{const r=await api.post<CapacitySimulation>('/operations/simulate/'+encodeURIComponent(venueId),scenario);setSimulation(r.data)}catch(e){setError(errorMessage(e))}finally{setBusy(false)}}
   if(!loggedIn)return <section className="panel"><p className="empty-inline">Staff or administrator sign-in is required. Open Patient Queue to authenticate before viewing operational capacity.</p></section>
   return <div className="dashboard-content">
@@ -660,6 +678,29 @@ function CapacityPage({venueId,loggedIn}:{venueId:string;loggedIn:boolean}) {
       <h4>Department workload and estimated waits</h4>
       {departments.length ? <div className="table-wrap"><table className="queue-table"><thead><tr><th>Department</th><th>Waiting</th><th>Serving</th><th>Estimated wait</th><th>Confidence</th></tr></thead><tbody>{departments.map(d=><tr key={d.department}><td>{d.department}</td><td>{d.waiting}</td><td>{d.serving}</td><td>{d.estimated_wait_min} min ({Array.isArray(d.wait_range_min) && d.wait_range_min.length >= 2 ? `${d.wait_range_min[0]}–${d.wait_range_min[1]}` : 'range unavailable'} min)</td><td>{d.confidence}</td></tr>)}</tbody></table></div> : <p className="empty-inline">No active department workload.</p>}
       <p className="muted-note">{snapshot?.forecast_disclaimer||'Wait estimates are operational planning ranges, not guaranteed appointment times.'} Estimates use a venue fallback until at least three completed service samples are available; confidence remains low with fewer than ten samples.</p><p className="muted-note">{snapshot?.experimental_ml_wait_notice}</p>
+    </section>
+    <section className="panel history-panel">
+      <div className="panel-header"><div><div className="panel-title"><Activity size={19}/><h3>Historical flow intelligence</h3></div><p>Daily aggregate activity over the last 30 days. No patient identifiers are exposed.</p></div><button className="secondary-button" onClick={()=>void loadHistory()} disabled={historyBusy}><RefreshCw size={15}/>{historyBusy?'Loading…':'Refresh history'}</button></div>
+      {historyError&&<div className="notice-banner error-banner" role="alert">{historyError}</div>}
+      {history&&<><div className="history-total-grid">
+        <div><span>Registered</span><strong>{history.totals.registered}</strong></div>
+        <div><span>Completed</span><strong>{history.totals.completed}</strong></div>
+        <div><span>Cancelled</span><strong>{history.totals.cancelled}</strong></div>
+      </div>
+      <div className="history-chart" role="img" aria-label="Daily registrations and completed visits for the last 30 days">
+        {history.daily.filter((day,index)=>index%2===0||index===history.daily.length-1).map(day=>{
+          const maximum=Math.max(1,...history.daily.map(item=>Math.max(item.registered,item.completed)))
+          return <div className="history-day" key={day.date} title={day.date+': '+day.registered+' registered, '+day.completed+' completed'}>
+            <span className="history-day-label">{day.date.slice(5)}</span>
+            <div className="history-bar-pair"><i className="history-registered" style={{height:Math.max(2,day.registered/maximum*100)+'%'}}/><i className="history-completed" style={{height:Math.max(2,day.completed/maximum*100)+'%'}}/></div>
+          </div>
+        })}
+      </div>
+      <div className="history-legend"><span><i className="history-registered-key"/>Registered</span><span><i className="history-completed-key"/>Completed</span></div>
+      <h4>Department activity</h4>
+      {history.departments.length?<div className="table-wrap"><table className="queue-table"><thead><tr><th>Department</th><th>Patients</th><th>Completed</th></tr></thead><tbody>{history.departments.map(item=><tr key={item.department}><td>{item.department}</td><td>{item.patients}</td><td>{item.completed}</td></tr>)}</tbody></table></div>:<p className="empty-inline">No historical department activity in this period.</p>}
+      <p className="muted-note">{history.privacy} {history.limitations}</p></>}
+      {!history&&historyBusy&&<p className="empty-inline">Loading aggregate operational history…</p>}
     </section>
     <section className="panel form-panel">
       <PanelHeading icon={<Gauge size={19}/>} title="Digital-twin scenario lab" subtitle="Change assumptions and explore a hypothetical future queue. This does not change live operations."/>
