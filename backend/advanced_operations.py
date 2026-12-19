@@ -29,6 +29,11 @@ def transfer_department(assessment_id, department, reason, actor_role):
             FROM clinical_assessments a
             JOIN tokens t ON t.id=a.token_id
             WHERE a.id=?
+              AND a.id=(
+                  SELECT latest.id FROM clinical_assessments latest
+                  WHERE latest.token_id=a.token_id
+                  ORDER BY latest.created_at DESC LIMIT 1
+              )
             """,
             (str(assessment_id),),
         ).fetchone()
