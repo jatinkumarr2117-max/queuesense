@@ -706,14 +706,14 @@ function CapacityPage({venueId,loggedIn}:{venueId:string;loggedIn:boolean}) {
       <p className="muted-note">{snapshot?.forecast_disclaimer||'Wait estimates are operational planning ranges, not guaranteed appointment times.'} Estimates use a venue fallback until at least three completed service samples are available; confidence remains low with fewer than ten samples.</p><p className="muted-note">{snapshot?.experimental_ml_wait_notice}</p>
     </section>
     <section className="panel history-panel">
-      <div className="panel-header"><div><div className="panel-title"><Activity size={19}/><h3>Historical flow intelligence</h3></div><p>Daily aggregate activity over the last {historyDays} days. No patient identifiers are exposed.</p></div><div className="action-row"><label>History window<select value={historyDays} onChange={e=>setHistoryDays(Number(e.target.value))}><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option></select></label><button className="secondary-button" onClick={()=>void loadHistory()} disabled={historyBusy}><RefreshCw size={15}/>{historyBusy?'Loading…':'Refresh history'}</button></div>
+      <div className="panel-header"><div><div className="panel-title"><Activity size={19}/><h3>Historical flow intelligence</h3></div><p>Daily aggregate activity over the last {historyDays} days. No patient identifiers are exposed.</p></div><div className="action-row"><label>History window<select value={historyDays} onChange={e=>setHistoryDays(Number(e.target.value))}><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option></select></label><button className="secondary-button" onClick={()=>void loadHistory()} disabled={historyBusy}><RefreshCw size={15}/>{historyBusy?'Loading…':'Refresh history'}</button></div></div>
       {historyError&&<div className="notice-banner error-banner" role="alert">{historyError}</div>}
       {history&&<><div className="history-total-grid">
         <div><span>Registered</span><strong>{history.totals.registered}</strong></div>
         <div><span>Completed</span><strong>{history.totals.completed}</strong></div>
         <div><span>Cancelled</span><strong>{history.totals.cancelled}</strong></div>
       </div>
-      <div className="history-chart" role="img" aria-label="Daily registrations and completed visits for the last 30 days">
+      <div className="history-chart" role="img" aria-label={"Daily registrations and completed visits for the last "+historyDays+" days"}>
         {history.daily.filter((day,index)=>index%Math.max(1,Math.ceil(history.daily.length/15))===0||index===history.daily.length-1).map(day=>{
           const maximum=Math.max(1,...history.daily.map(item=>Math.max(item.registered,item.completed)))
           return <div className="history-day" key={day.date} title={day.date+': '+day.registered+' registered, '+day.completed+' completed'}>
@@ -727,7 +727,6 @@ function CapacityPage({venueId,loggedIn}:{venueId:string;loggedIn:boolean}) {
       {history.departments.length?<div className="table-wrap"><table className="queue-table"><thead><tr><th>Department</th><th>Patients</th><th>Completed</th></tr></thead><tbody>{history.departments.map(item=><tr key={item.department}><td>{item.department}</td><td>{item.patients}</td><td>{item.completed}</td></tr>)}</tbody></table></div>:<p className="empty-inline">No historical department activity in this period.</p>}
       <p className="muted-note">{history.privacy} {history.limitations}</p></>}
       {!history&&historyBusy&&<p className="empty-inline">Loading aggregate operational history…</p>}
-    </div></div>
     </section>
     <section className="panel form-panel">
       <PanelHeading icon={<Gauge size={19}/>} title="Digital-twin scenario lab" subtitle="Change assumptions and explore a hypothetical future queue. This does not change live operations."/>
