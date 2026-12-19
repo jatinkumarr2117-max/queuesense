@@ -1,4 +1,5 @@
 import joblib
+from functools import lru_cache
 from pathlib import Path
 
 import pandas as pd
@@ -9,7 +10,20 @@ except ImportError:
     from simulate import FEATURES
 
 MODEL_PATH = Path(__file__).resolve().with_name("model.joblib")
-_model = joblib.load(MODEL_PATH)
+
+
+@lru_cache(maxsize=1)
+def _load_model():
+    """Load the optional experiment only when a prediction is requested."""
+    if not MODEL_PATH.is_file():
+        raise FileNotFoundError(
+            "The synthetic wait-time model artifact is missing. "
+            "Run the wait-time training workflow before requesting predictions."
+        )
+    model = joblib.load(MODEL_PATH)
+    if not callable(getattr(model, "predict", None)):
+        raise RuntimeError("The wait-time model artifact does not expose predict().")
+    return model
 
 
 def predict_wait(hour, weekday, queue_length, counters,
@@ -17,7 +31,10 @@ def predict_wait(hour, weekday, queue_length, counters,
     row = pd.DataFrame([[hour, weekday, queue_length, counters,
                          priority_share, recent_service_time]],
                        columns=FEATURES)
-    minutes = float(_model.predict(row)[0])
+    model = _load_model()
+    minutes = float(model.predict(row)[0])
+    if not pd.notna(minutes):
+        raise RuntimeError("The wait-time model returned a non-finite prediction.")
     return max(0, round(minutes))
 
 
