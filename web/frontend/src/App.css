@@ -2620,3 +2620,194 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .panel::before, .metric-card::before, .dashboard-hero::before { animation:none !important; }
 }
+
+
+
+/* =========================================================
+   ROSE QUARTZ — translucent white + blush glass redesign
+   ========================================================= */
+:root {
+  color-scheme: light;
+  --qs-bg:#fff9fc;
+  --qs-surface:rgba(255,255,255,.66);
+  --qs-surface-2:rgba(255,244,249,.78);
+  --qs-line:rgba(221,126,163,.20);
+  --qs-pink:#e86b9a;
+  --qs-pink-deep:#d94f83;
+  --qs-pink-soft:#f7b8cf;
+  --qs-text:#392b34;
+  --qs-muted:#887783;
+}
+html,body,#root { min-height:100%; background:#fff9fc !important; color:var(--qs-text) !important; }
+body {
+  background:
+    radial-gradient(ellipse at 8% 4%,rgba(255,190,215,.42),transparent 34%),
+    radial-gradient(ellipse at 92% 14%,rgba(225,203,255,.28),transparent 34%),
+    linear-gradient(145deg,#fffafd 0%,#fff5f9 48%,#f8f4ff 100%) !important;
+}
+.app-shell {
+  --background:#fff9fc; --sidebar:rgba(255,255,255,.72);
+  --surface:rgba(255,255,255,.64); --surface-hover:rgba(255,239,246,.86);
+  --border:rgba(219,143,173,.22); --emerald:#df6795; --mint:#c94f83;
+  --champagne:#b9859c; --text:#392b34; --muted:#887783;
+  color:var(--qs-text) !important;
+  background:
+    radial-gradient(ellipse at 75% 5%,rgba(255,191,216,.25),transparent 35%),
+    linear-gradient(135deg,#fffafd 0%,#fff5f9 52%,#f8f5ff 100%) !important;
+}
+.app-shell::before {
+  background:
+    radial-gradient(ellipse at 18% 14%,rgba(255,173,207,.25),transparent 32%),
+    radial-gradient(ellipse at 86% 42%,rgba(218,190,255,.20),transparent 36%) !important;
+  opacity:.8 !important;
+}
+.sidebar,.app-sidebar,aside {
+  color:#4a3541 !important;
+  background:rgba(255,255,255,.70) !important;
+  border-color:rgba(219,143,173,.22) !important;
+  backdrop-filter:blur(28px) saturate(155%) !important;
+  -webkit-backdrop-filter:blur(28px) saturate(155%) !important;
+  box-shadow:8px 0 35px rgba(164,105,133,.055) !important;
+}
+.brand-mark,.hospital-icon,.metric-icon.emerald,.metric-icon.purple,.empty-icon,.coming-icon,.pulse-stat-icon {
+  color:#d94f83 !important;
+  background:rgba(245,167,196,.20) !important;
+  border-color:rgba(224,112,155,.22) !important;
+}
+.brand-text h1 span,.nav-item.active,.nav-item.active svg,.panel-title,.panel-title h3,
+.text-button,.eyebrow,.hero-kicker,.hero-copy h3 em,.hero-trust svg,.safety-check {
+  color:#d94f83 !important;
+}
+.brand-text p,.nav-heading,.nav-item,.hospital-card span,.human-review-card p,
+.profile-info span,.breadcrumb,.system-status,.topbar-date,.page-heading>div>p,
+.metric-top,.metric-description,.panel-header>div>p,.empty-state p,.panel-footer,
+.safety-note,.app-footer,.hero-copy>p,.hero-trust,.hero-visual-label,
+.hero-visual-bottom span,.hero-bottom-line,.pulse-stat-row span,.pulse-meter-foot {
+  color:#887783 !important;
+}
+.nav-item:hover { color:#b83f73 !important; background:rgba(244,176,202,.14) !important; }
+.nav-item.active { background:rgba(244,176,202,.20) !important; border-color:rgba(221,126,163,.24) !important; box-shadow:inset 3px 0 #df6795 !important; }
+.hospital-card,.human-review-card,.profile,.topbar,.system-status {
+  border-color:rgba(219,143,173,.20) !important;
+}
+.hospital-card,.human-review-card { background:rgba(255,255,255,.48) !important; }
+.topbar {
+  background:rgba(255,250,252,.70) !important;
+  border-color:rgba(219,143,173,.20) !important;
+  backdrop-filter:blur(24px) saturate(160%) !important;
+  -webkit-backdrop-filter:blur(24px) saturate(160%) !important;
+}
+.panel,.metric-card,.connection-banner,.patient-session,.message-item,.queue-row,
+.patient-stats>div,.token-hero,.form-note,.hero-visual,.pulse-meter,
+.evaluation-metric,.date-badge,.venue-select,.coming-soon {
+  color:#392b34 !important;
+  background:linear-gradient(145deg,rgba(255,255,255,.78),rgba(255,246,250,.58)) !important;
+  border:1px solid rgba(222,143,174,.22) !important;
+  box-shadow:0 15px 42px rgba(163,104,132,.075),inset 0 1px rgba(255,255,255,.92) !important;
+  backdrop-filter:blur(22px) saturate(155%) !important;
+  -webkit-backdrop-filter:blur(22px) saturate(155%) !important;
+}
+.panel::before,.metric-card::before,.connection-banner::before {
+  background:
+    repeating-linear-gradient(116deg,transparent 0 18%,rgba(255,255,255,.12) 21%,rgba(255,210,228,.30) 23%,rgba(224,164,207,.10) 26%,transparent 31% 49%),
+    linear-gradient(108deg,transparent 34%,rgba(255,255,255,.28) 46%,transparent 57%) !important;
+  filter:blur(13px);
+}
+.panel::after,.metric-card::after {
+  background:radial-gradient(ellipse 48% 54% at 12% 0%,rgba(255,190,215,.18),transparent 72%),linear-gradient(112deg,transparent 30%,rgba(255,255,255,.18) 49%,transparent 67%) !important;
+}
+.panel:hover,.metric-card:hover {
+  border-color:rgba(218,94,145,.38) !important;
+  box-shadow:0 22px 52px rgba(174,105,140,.12),0 0 25px rgba(232,107,154,.07),inset 0 1px rgba(255,255,255,.98) !important;
+}
+.panel-title h3,.panel-header h3,.metric-value,.patient-session strong,.message-item p,
+.patient-stats strong,.token-hero strong,.empty-state h4,.pulse-stat-row strong,
+.pulse-meter-head strong,.queue-panel-statline strong,.hero-visual-bottom strong,
+.hero-ring-core strong,.page-heading h2,.coming-soon h3 { color:#493542 !important; }
+.dashboard-hero {
+  color:#493542 !important;
+  border:1px solid rgba(224,139,174,.28) !important;
+  background:
+    radial-gradient(ellipse at 82% 45%,rgba(255,190,215,.38),transparent 42%),
+    radial-gradient(ellipse at 12% 0%,rgba(226,204,255,.28),transparent 38%),
+    linear-gradient(118deg,rgba(255,255,255,.86),rgba(255,239,247,.72) 60%,rgba(248,241,255,.80)) !important;
+  box-shadow:0 25px 65px rgba(174,105,140,.10),inset 0 1px rgba(255,255,255,.95) !important;
+  backdrop-filter:blur(25px) saturate(160%) !important;
+  -webkit-backdrop-filter:blur(25px) saturate(160%) !important;
+}
+.dashboard-hero::before {
+  background:repeating-linear-gradient(117deg,transparent 0 22%,rgba(255,255,255,.10) 25%,rgba(255,214,231,.34) 27%,rgba(223,190,231,.12) 30%,transparent 35% 53%) !important;
+}
+.hero-copy h3 { color:#493542 !important; }
+.hero-kicker,.hero-copy h3 em { color:#d94f83 !important; }
+.hero-live-pulse,.hero-visual-live i,.hero-bottom-status i {
+  background:#e86b9a !important;
+  box-shadow:0 0 0 4px rgba(232,107,154,.13),0 0 16px rgba(232,107,154,.48) !important;
+}
+.hero-visual { border-color:rgba(222,143,174,.24) !important; background:rgba(255,255,255,.48) !important; }
+.hero-ring { border-color:rgba(218,110,157,.22) !important; }
+.hero-ring-middle { border-color:rgba(218,110,157,.32) !important; box-shadow:0 0 35px rgba(232,107,154,.10),inset 0 0 30px rgba(232,107,154,.06) !important; }
+.hero-ring-inner { border-color:rgba(218,110,157,.38) !important; box-shadow:0 0 40px rgba(232,107,154,.12) !important; }
+.hero-ring-core span,.hero-ring-core small { color:#887783 !important; }
+.hero-orbit-dot,.hero-orbit-dot-a,.hero-orbit-dot-b,.hero-orbit-dot-c {
+  background:#e86b9a !important; box-shadow:0 0 0 5px rgba(232,107,154,.12),0 0 18px rgba(232,107,154,.52) !important;
+}
+.hero-util-track,.pulse-meter-track { background:rgba(221,126,163,.15) !important; }
+.hero-util-track i,.pulse-meter-track i { background:linear-gradient(90deg,#f4a9c5,#d94f83) !important; box-shadow:0 0 12px rgba(232,107,154,.25) !important; }
+.hero-primary,.primary-button {
+  color:#fff !important;
+  background:linear-gradient(115deg,#f3a9c5 0%,#e86b9a 55%,#cf4c82 100%) !important;
+  border:1px solid rgba(255,255,255,.70) !important;
+  box-shadow:0 10px 26px rgba(207,76,130,.20),inset 0 1px rgba(255,255,255,.48) !important;
+}
+.hero-primary:hover,.primary-button:hover { background:linear-gradient(115deg,#f7bdd1,#df5e91) !important; box-shadow:0 14px 32px rgba(207,76,130,.26) !important; }
+.hero-secondary,.secondary-button {
+  color:#b74778 !important; background:rgba(255,255,255,.58) !important;
+  border:1px solid rgba(218,110,157,.25) !important;
+}
+.hero-secondary:hover,.secondary-button:hover { background:rgba(255,232,241,.82) !important; border-color:rgba(218,110,157,.42) !important; }
+.metric-icon.champagne { color:#bb6c91 !important; background:rgba(245,190,211,.24) !important; }
+.metric-icon.red { color:#d65b67 !important; background:rgba(242,171,177,.20) !important; }
+.metric-bottom-line { background:linear-gradient(90deg,#f3a9c5,#d94f83,transparent) !important; }
+.connection-banner { background:linear-gradient(100deg,rgba(255,225,237,.68),rgba(255,255,255,.56)) !important; }
+.connection-icon { color:#cf4c82 !important; background:rgba(245,167,196,.22) !important; }
+.connection-label,.live-label,.monitor-badge { color:#b74778 !important; border-color:rgba(218,110,157,.22) !important; background:rgba(255,235,243,.58) !important; }
+.connection-label span,.monitor-badge span { background:#e86b9a !important; }
+.safety-callout,.evaluation-info { background:rgba(255,239,225,.62) !important; border-color:rgba(220,166,130,.25) !important; }
+.safety-callout>svg,.safety-callout strong,.evaluation-info { color:#a76a55 !important; }
+.safety-callout p { color:#887783 !important; }
+.safety-list>div,.triage-row,.panel-footer,.app-footer { border-color:rgba(219,143,173,.18) !important; }
+.safety-list svg,.safety-list strong { color:#c85c89 !important; }
+.app-shell label { color:#654b5b !important; }
+.app-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.app-shell textarea,.app-shell select,.app-shell .clinical-fields input,.app-shell .clinical-fields select {
+  color:#493542 !important; -webkit-text-fill-color:#493542;
+  background:rgba(255,255,255,.76) !important; border:1px solid rgba(218,110,157,.24) !important;
+  border-radius:11px !important; box-shadow:inset 0 1px 3px rgba(148,91,119,.035) !important;
+}
+.app-shell input::placeholder,.app-shell textarea::placeholder { color:#aa98a3 !important; -webkit-text-fill-color:#aa98a3; }
+.app-shell input:focus,.app-shell textarea:focus,.app-shell select:focus {
+  background:rgba(255,255,255,.94) !important; border-color:#e86b9a !important;
+  outline:3px solid rgba(232,107,154,.12) !important; box-shadow:0 0 0 1px rgba(232,107,154,.10),0 0 18px rgba(232,107,154,.08) !important;
+}
+.queue-table { color:#493542 !important; }
+.queue-table th { color:#a94373 !important; background:rgba(245,177,203,.22) !important; }
+.queue-table td { color:#594653 !important; border-color:rgba(219,143,173,.18) !important; }
+.queue-table tbody tr:hover,.patient-session:hover,.patient-session.selected,.queue-row:hover { background:rgba(250,213,228,.35) !important; border-color:rgba(218,110,157,.28) !important; }
+.patient-stats>div,.message-item,.queue-panel-statline>div,.pulse-stat-row,.pulse-meter {
+  background:rgba(255,255,255,.42) !important; border-color:rgba(219,143,173,.18) !important;
+}
+.status-pill.serving,.status-pill.open { color:#fff !important; background:#d85d91 !important; }
+.status-pill.waiting { color:#754d20 !important; background:#f7dfad !important; }
+.status-pill.done { color:#65535e !important; background:#f1eaf0 !important; border:1px solid rgba(145,119,135,.22) !important; }
+.status-pill.cancelled,.status-pill.noshow,.danger-button { color:#9d3d4a !important; background:#fbe5e8 !important; border-color:#e8a9b0 !important; }
+.token-hero { background:linear-gradient(145deg,rgba(255,224,237,.72),rgba(255,255,255,.70)) !important; }
+.form-note { background:rgba(255,237,244,.72) !important; border-color:rgba(219,143,173,.20) !important; }
+.app-footer { color:#95818d !important; }
+@media (max-width:850px) {
+  .sidebar.sidebar-open { box-shadow:20px 0 70px rgba(117,69,94,.16) !important; }
+  .sidebar-overlay { background:rgba(83,49,67,.18) !important; backdrop-filter:blur(4px); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .panel::before,.metric-card::before,.dashboard-hero::before { animation:none !important; }
+}
