@@ -7,6 +7,19 @@ clinical governance, or infrastructure work.
 
 ## Implemented in this sprint
 
+### Staff bulk registration
+
+- Added `POST /staff/bulk-register/{venue_id}`, restricted to staff/admin sessions
+  and rate-limited to three batches per minute per client address.
+- Each batch is limited to 50 rows and returns an outcome for each row; a
+  duplicate active phone or closed venue rejects only the affected row.
+- Successful rows return the patient access key once so authorised staff can
+  hand it to the matching patient privately.
+- The frontend includes a CSV-style entry panel with per-row outcomes.
+- Each successful registration commits independently. The endpoint is not yet
+  idempotent: do not blindly retry an entire batch after a timeout, and handle
+  the one-time access keys as secrets.
+
 ### Clinician-controlled department reassignment
 
 - Added `POST /clinician/assessments/{assessment_id}/transfer`.
