@@ -15,6 +15,7 @@ Browser
 FastAPI application (backend/main.py)
   |-- role authentication and patient access-key checks
   |-- patient registration, tokens and queue operations
+- authenticated staff bulk registration with per-row outcomes
   |-- structured intake, OCR and clinician review
   |-- reassessment and audit events
   |-- manual observation records and acknowledgement
