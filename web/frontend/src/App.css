@@ -2832,3 +2832,14 @@ body {
 .history-completed-key{background:#68ad91}
 @media(max-width:600px){.history-total-grid{gap:7px}.history-total-grid>div{padding:12px 10px}.history-total-grid strong{font-size:1.25rem}.history-chart{gap:3px;padding-inline:2px}.history-day-label{font-size:.55rem}.history-bar-pair{height:100px}}
 @media(prefers-reduced-motion:reduce){.history-panel *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+
+/* Staff batch registration and one-time credential review */
+.bulk-registration-panel{margin-top:18px}
+.bulk-result-list{display:grid;gap:8px;margin-top:12px}
+.bulk-result-list .message-item{align-items:flex-start}
+.bulk-access-key{display:grid;gap:5px;margin:8px 0 0}
+.bulk-access-key span{font-size:.72rem;color:var(--muted,#777);font-weight:650}
+.bulk-access-key code{display:block;max-width:100%;overflow-wrap:anywhere;padding:9px 11px;border-radius:10px;background:rgba(245,235,240,.8);color:#6c3450;font-size:.78rem}
+.department-transfer-form{margin:18px 0;padding:16px;border:1px solid rgba(198,126,154,.2);border-radius:16px;background:rgba(255,249,252,.58)}
+.department-transfer-form .panel-header{margin-bottom:12px}
