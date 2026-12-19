@@ -381,6 +381,16 @@ python scripts\verify_database_backup.py backups\queuesense-backup.db
 
 The backup utility refuses to overwrite an existing file. Store backups outside the public web root, restrict filesystem access, define a retention policy, and protect backup files as sensitive data. These utilities do not replace an off-site backup strategy or a tested disaster-recovery process.
 
+### Advancement API endpoints
+
+| Endpoint | Access | Purpose |
+|---|---|---|
+| `POST /staff/bulk-register/{venue_id}` | Staff/admin | Submit up to 50 patient registrations with per-row outcomes and one-time access-key delivery. |
+| `POST /clinician/assessments/{assessment_id}/transfer` | Clinician/admin | Reassign an active reviewed patient to a new department with a mandatory reason and audit event. |
+| `GET /operations/history/{venue_id}?days=30` | Staff/admin | Return aggregate daily and department-level operational history for 7–90 days. |
+
+Bulk registration returns bearer access keys to the authenticated staff session. Keep the response private. Successful rows commit independently and the endpoint is not idempotent yet; do not blindly retry a timed-out batch.
+
 ## API documentation and health check
 
 When the backend is running:
