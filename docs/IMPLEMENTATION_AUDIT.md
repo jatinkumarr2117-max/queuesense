@@ -15,7 +15,7 @@ This is a source-code and CI inventory, not a clinical, privacy or security cert
 | Patient registration | Government Hospital, Hyderabad demo venue, token generation, duplicate protection and hashed access key | Add consent and further data-minimisation review before any real patient information is considered. |
 | Patient tracking | Token-specific access, queue position, messages, confirm/cancel actions and periodic refresh | Add more complete patient notifications and tested multi-device workflows. |
 | Queue operations | Staff queue, clinician-confirmed priority ordering, department-filtered Call Next, counter limits, finish, cancellation/no-show handling, pending-review gate and clinician reassessment that updates active queue order | Add idempotency and more concurrency testing. |
-| Department queues | Staff can filter the queue by clinician-assigned department and call the next patient in that department | Explicit department transfer/reassignment workflow is not implemented. |
+| Department queues | Staff can filter the queue by clinician-assigned department and call the next patient in that department; clinicians/admins can now transfer an active reviewed patient with a mandatory reason and audit event | Validate the transfer workflow in the joint functional test session; department staffing/capacity constraints are not modelled. |
 | Clinical intake | Structured complaint, symptoms, duration, history, medication, allergies, demographics and validated vital-sign fields; missing-field reporting | A complete bulk patient registration/intake job is not implemented. |
 | Voice intake | Supported browsers can transcribe reported symptoms into an editable field; staff must verify the transcript | Browser support and microphone permission vary; no server-side speech service or language-selection workflow. |
 | OCR | In-memory PDF/PNG/JPEG slip extraction, editable text, structured candidates and explicit verification warning | Add image preprocessing and richer field-level confidence/verification. Tesseract is required for scanned images/PDFs. |
@@ -26,8 +26,8 @@ This is a source-code and CI inventory, not a clinical, privacy or security cert
 | Capacity intelligence | Aggregate workload, service-time samples, department workload, operational wait ranges and congestion indicators | Estimates are operational planning aids, not patient-specific or clinically validated forecasts. |
 | Digital-twin scenario lab | Live aggregate flow schematic plus read-only what-if calculator for counters, service time, arrivals, surge and breaks; does not mutate the live queue | Schematic/scenario tool, not a 3D floorplan or validated live digital twin. |
 | Waiting-time ML | LightGBM experiment trained on synthetic simulated queues; Capacity Intelligence optionally displays its estimate when model/dependencies are available | Synthetic only; not a validated real-world ETA. It does not affect queue order or clinical priority. |
-| Admin analytics | Venue controls, aggregate dashboard and capacity workspace | Add historical trends, date filters and more complete audit/reporting. |
-| Deployment | Multi-stage Dockerfile, Docker Compose with persistent SQLite volume, Render Blueprint and CI container build | No cloud deployment has been performed or smoke-tested. Current container is a single-instance demo using SQLite. |
+| Admin analytics | Venue controls, aggregate dashboard, capacity workspace and a 7–90 day aggregate historical operations endpoint with a responsive history panel | Historical filters are currently period-based; export, richer trend comparisons and staff workload analytics remain. |
+| Deployment | Multi-stage Dockerfile, Docker Compose with persistent SQLite volume, Render Blueprint, CI container build, plus SQLite online-backup and read-only verification scripts | No cloud deployment has been performed or smoke-tested. Current container is a single-instance demo using SQLite; backup restore/recovery has not yet been exercised. |
 | CI/testing | Backend workflow tests, frontend TypeScript/Vite build, high-severity npm audit, synthetic triage training/tests and Docker image build | Add browser end-to-end, concurrency, migration, backup/restore and deployment smoke tests. |
 
 ## 2. Verified workflow boundaries
@@ -89,3 +89,10 @@ This is a source-code and CI inventory, not a clinical, privacy or security cert
 ## 5. Acceptance policy
 
 Mark a feature Completed and tested only when backend behaviour, frontend integration and automated or documented manual evidence exist. Otherwise mark it Partially implemented, Implemented but not fully tested, or Not implemented. Synthetic model performance must never be presented as clinical validation.
+
+
+## 6. Advancement sprint update (2026-12-19)
+
+The advancement branch adds clinician-controlled department reassignment with a required reason and audit event, aggregate daily operational history (7–90 day window) with a Capacity Intelligence visualization, and SQLite online-backup plus read-only backup verification scripts. See [ADVANCEMENT_SPRINT.md](ADVANCEMENT_SPRINT.md) for details and explicit remaining blockers.
+
+The new endpoints and UI have not yet been validated. The full test and manual-review session is intentionally deferred until the implementation sprint is complete.
