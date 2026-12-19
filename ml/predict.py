@@ -1,4 +1,5 @@
 import joblib
+import math
 from functools import lru_cache
 from pathlib import Path
 
@@ -33,7 +34,7 @@ def predict_wait(hour, weekday, queue_length, counters,
                        columns=FEATURES)
     model = _load_model()
     minutes = float(model.predict(row)[0])
-    if not pd.notna(minutes):
+    if not math.isfinite(minutes):
         raise RuntimeError("The wait-time model returned a non-finite prediction.")
     return max(0, round(minutes))
 
