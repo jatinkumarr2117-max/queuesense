@@ -714,7 +714,7 @@ function CapacityPage({venueId,loggedIn}:{venueId:string;loggedIn:boolean}) {
         <div><span>Cancelled</span><strong>{history.totals.cancelled}</strong></div>
       </div>
       <div className="history-chart" role="img" aria-label={"Daily registrations and completed visits for the last "+historyDays+" days"}>
-        {history.daily.filter((day,index)=>index%Math.max(1,Math.ceil(history.daily.length/15))===0||index===history.daily.length-1).map(day=>{
+        {history.daily.filter((_,index)=>index%Math.max(1,Math.ceil(history.daily.length/15))===0||index===history.daily.length-1).map(day=>{
           const maximum=Math.max(1,...history.daily.map(item=>Math.max(item.registered,item.completed)))
           return <div className="history-day" key={day.date} title={day.date+': '+day.registered+' registered, '+day.completed+' completed'}>
             <span className="history-day-label">{day.date.slice(5)}</span>
