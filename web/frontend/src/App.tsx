@@ -4,7 +4,7 @@ import {
   Activity, AlertCircle, ArrowRight, Bell, CheckCircle2, Clock3,
   HeartPulse, LayoutDashboard, LogIn, LogOut, Menu, RefreshCw,
   ShieldCheck, Stethoscope, Users, X, Building2, UserRound, Gauge,
-  ClipboardList, Settings, Play, Check, Ticket, MessageSquare,
+  ClipboardList, Settings, Play, Check, Ticket, MessageSquare, Sun, Moon,
 } from 'lucide-react'
 import api, { errorMessage } from './api'
 import ObservationPage from './ObservationPage'
@@ -42,6 +42,7 @@ const readPatients = (): PatientSession[] => {
 
 function App() {
   const [page, setPage] = useState<Page>('Dashboard')
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => localStorage.getItem('qs_theme') === 'light' ? 'light' : 'dark')
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [venues, setVenues] = useState<Venue[]>([])
   const [venueId, setVenueId] = useState('')
@@ -66,6 +67,8 @@ function App() {
   const [apiOnline, setApiOnline] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+
+  useEffect(() => { localStorage.setItem('qs_theme', theme) }, [theme])
 
   const selectedVenue = useMemo(() => venues.find(v => v.id === venueId) || null, [venues, venueId])
   const waitingTokens = staffQueue?.tokens.filter(t => t.status === 'waiting') || []
@@ -291,7 +294,7 @@ function App() {
   useEffect(() => { if (selectedVenue) { setNotice(selectedVenue.notice || ''); setDelay(String(selectedVenue.delay_min ?? 0)) } }, [selectedVenue])
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-theme={theme}>
       <aside className={'sidebar ' + (sidebarOpen ? 'sidebar-open' : '')}>
         <div className="brand">
           <div className="brand-mark"><HeartPulse size={25} /></div>
@@ -318,7 +321,7 @@ function App() {
       <main className="main-area">
         <header className="topbar">
           <div className="topbar-left"><button className="menu-button" onClick={() => setSidebarOpen(true)} aria-label="Open navigation"><Menu size={22} /></button><div className="breadcrumb"><span>Workspace</span><span className="breadcrumb-divider">/</span><strong>{page}</strong></div></div>
-          <div className="topbar-right"><div className="system-status"><span className={'status-dot' + (apiOnline ? '' : ' offline')} />{loading ? 'Connecting' : apiOnline ? 'API connected' : 'API unavailable'}</div><button className="icon-button" onClick={() => void refreshAll()} title="Refresh" aria-label="Refresh"><RefreshCw size={18} /></button><div className="topbar-date"><Building2 size={16} /><span>{selectedVenue?.name || 'QueueSense'}</span></div></div>
+          <div className="topbar-right"><div className="system-status"><span className={'status-dot' + (apiOnline ? '' : ' offline')} />{loading ? 'Connecting' : apiOnline ? 'API connected' : 'API unavailable'}</div><button className="icon-button" onClick={() => void refreshAll()} title="Refresh" aria-label="Refresh"><RefreshCw size={18} /></button><button className="theme-toggle" onClick={() => setTheme(current => current === 'dark' ? 'light' : 'dark')} title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} aria-pressed={theme === 'light'}><span className="theme-toggle-icon">{theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}</span><span className="theme-toggle-label">{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span></button><div className="topbar-date"><Building2 size={16} /><span>{selectedVenue?.name || 'QueueSense'}</span></div></div>
         </header>
         <div className="page-content">
           <div className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line" />CLINICAL OPERATIONS</div><h2>{page}</h2><p>{descriptions[page]}</p></div><div className="heading-actions"><select className="venue-select" value={venueId} onChange={e => setVenueId(e.target.value)} aria-label="Select venue">{venues.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}</select></div></div>
