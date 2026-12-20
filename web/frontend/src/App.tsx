@@ -4,7 +4,7 @@ import {
   Activity, AlertCircle, ArrowRight, Bell, CheckCircle2, Clock3,
   HeartPulse, LayoutDashboard, LogIn, LogOut, Menu, RefreshCw,
   ShieldCheck, Stethoscope, Users, X, Building2, UserRound, Gauge,
-  ClipboardList, Settings, Play, Check, Ticket, MessageSquare,
+  ClipboardList, Settings, Play, Check, Ticket, MessageSquare, Sun, Moon,
 } from 'lucide-react'
 import api, { errorMessage } from './api'
 import ObservationPage from './ObservationPage'
@@ -42,6 +42,7 @@ const readPatients = (): PatientSession[] => {
 
 function App() {
   const [page, setPage] = useState<Page>('Dashboard')
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => localStorage.getItem('qs_theme') === 'light' ? 'light' : 'dark')
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [venues, setVenues] = useState<Venue[]>([])
   const [venueId, setVenueId] = useState('')
@@ -66,6 +67,8 @@ function App() {
   const [apiOnline, setApiOnline] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+
+  useEffect(() => { localStorage.setItem('qs_theme', theme) }, [theme])
 
   const selectedVenue = useMemo(() => venues.find(v => v.id === venueId) || null, [venues, venueId])
   const waitingTokens = staffQueue?.tokens.filter(t => t.status === 'waiting') || []
@@ -291,7 +294,7 @@ function App() {
   useEffect(() => { if (selectedVenue) { setNotice(selectedVenue.notice || ''); setDelay(String(selectedVenue.delay_min ?? 0)) } }, [selectedVenue])
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-theme={theme}>
       <aside className={'sidebar ' + (sidebarOpen ? 'sidebar-open' : '')}>
         <div className="brand">
           <div className="brand-mark"><HeartPulse size={25} /></div>
@@ -318,14 +321,14 @@ function App() {
       <main className="main-area">
         <header className="topbar">
           <div className="topbar-left"><button className="menu-button" onClick={() => setSidebarOpen(true)} aria-label="Open navigation"><Menu size={22} /></button><div className="breadcrumb"><span>Workspace</span><span className="breadcrumb-divider">/</span><strong>{page}</strong></div></div>
-          <div className="topbar-right"><div className="system-status"><span className={'status-dot' + (apiOnline ? '' : ' offline')} />{loading ? 'Connecting' : apiOnline ? 'API connected' : 'API unavailable'}</div><button className="icon-button" onClick={() => void refreshAll()} title="Refresh" aria-label="Refresh"><RefreshCw size={18} /></button><div className="topbar-date"><Building2 size={16} /><span>{selectedVenue?.name || 'QueueSense'}</span></div></div>
+          <div className="topbar-right"><div className="system-status"><span className={'status-dot' + (apiOnline ? '' : ' offline')} />{loading ? 'Connecting' : apiOnline ? 'API connected' : 'API unavailable'}</div><button className="icon-button" onClick={() => void refreshAll()} title="Refresh" aria-label="Refresh"><RefreshCw size={18} /></button><button className="theme-toggle" onClick={() => setTheme(current => current === 'dark' ? 'light' : 'dark')} title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} aria-pressed={theme === 'light'}><span className="theme-toggle-icon">{theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}</span><span className="theme-toggle-label">{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span></button><div className="topbar-date"><Building2 size={16} /><span>{selectedVenue?.name || 'QueueSense'}</span></div></div>
         </header>
         <div className="page-content">
           <div className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line" />CLINICAL OPERATIONS</div><h2>{page}</h2><p>{descriptions[page]}</p></div><div className="heading-actions"><select className="venue-select" value={venueId} onChange={e => setVenueId(e.target.value)} aria-label="Select venue">{venues.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}</select></div></div>
           {error && <div className="notice-banner error-banner" role="alert"><AlertCircle size={18} />{error}<button onClick={() => setError('')} aria-label="Dismiss error"><X size={16} /></button></div>}
           {success && <div className="notice-banner success-banner" role="status"><CheckCircle2 size={18} />{success}<button onClick={() => setSuccess('')} aria-label="Dismiss message"><X size={16} /></button></div>}
           {page === 'Dashboard' && <Dashboard summary={summary} queue={staffQueue} loggedIn={!!staffToken} onNavigate={navigate} />}
-          {page === 'Patient Intake' && <section className="panel form-panel"><PanelHeading icon={<UserRound size={19} />} title="New patient registration" subtitle="Create a queue token for the selected venue." /><form className="data-form" onSubmit={registerPatient}><label>Patient full name<input value={formName} onChange={e => setFormName(e.target.value)} minLength={2} maxLength={60} required placeholder="Enter patient name" /></label><label>Mobile number<input value={formPhone} onChange={e => setFormPhone(e.target.value)} minLength={7} maxLength={15} required inputMode="tel" placeholder="Phone number" /></label><label>Estimated travel time (minutes)<input type="number" min="0" max="180" value={travelMin} onChange={e => setTravelMin(e.target.value)} required /></label><div className="form-note"><ShieldCheck size={17} />The backend validates registration and issues a private patient access key. Keep that key confidential.</div><button className="primary-button" type="submit" disabled={busy || !venueId}>{busy ? 'Registering…' : 'Register and generate token'}<ArrowRight size={17} /></button></form></section>}
+          {page === 'Patient Intake' && <><section className="panel form-panel"><PanelHeading icon={<UserRound size={19} />} title="New patient registration" subtitle="Create a queue token for the selected venue." /><form className="data-form" onSubmit={registerPatient}><label>Patient full name<input value={formName} onChange={e => setFormName(e.target.value)} minLength={2} maxLength={60} required placeholder="Enter patient name" /></label><label>Mobile number<input value={formPhone} onChange={e => setFormPhone(e.target.value)} minLength={7} maxLength={15} required inputMode="tel" placeholder="Phone number" /></label><label>Estimated travel time (minutes)<input type="number" min="0" max="180" value={travelMin} onChange={e => setTravelMin(e.target.value)} required /></label><div className="form-note"><ShieldCheck size={17} />The backend validates registration and issues a private patient access key. Keep that key confidential.</div><button className="primary-button" type="submit" disabled={busy || !venueId}>{busy ? 'Registering…' : 'Register and generate token'}<ArrowRight size={17} /></button></form></section><BulkRegistrationPanel venueId={venueId} loggedIn={!!staffToken} /></>}
           {page === 'Patient Queue' && <QueuePage loggedIn={!!staffToken} password={loginPassword} setPassword={setLoginPassword} login={login} loginBusy={loginBusy} role={staffRole} setRole={setStaffRole} queue={staffQueue} summary={summary} waiting={waitingTokens} serving={servingTokens} busy={busy} callNext={callNext} finishToken={finishToken} />}
           {page === 'Patient Tracking' && <TrackingPage patients={patients} active={activePatient} status={patientStatus} messages={messages} busy={busy} choose={choosePatient} action={patientAction} />}
           {page === 'Clinician Review' && <ClinicianPage token={clinicianToken} setToken={setClinicianToken} />}
@@ -382,8 +385,9 @@ function Dashboard({ summary, queue, loggedIn, onNavigate }: { summary: QueueSum
   </div>
 }
 function QueuePage({ loggedIn, role, setRole, password, setPassword, login, loginBusy, queue, summary, waiting, serving, busy, callNext, finishToken }: { loggedIn: boolean; password: string; setPassword: (s: string) => void; login: (e: FormEvent) => void; loginBusy: boolean; role: 'staff' | 'admin'; setRole: (r: 'staff' | 'admin') => void; queue: StaffQueue | null; summary: QueueSummary | null; waiting: QueueToken[]; serving: QueueToken[]; busy: boolean; callNext: (department?: string) => void; finishToken: (id: string | number) => void }) {
-  if (!loggedIn) return <section className="panel form-panel auth-panel"><PanelHeading icon={<LogIn size={19} />} title="Staff authentication" subtitle="Sign in to view patient identities and operate the queue." /><form className="data-form" onSubmit={login}><label>Access role<select value={role} onChange={e => setRole(e.target.value as 'staff' | 'admin')}><option value="staff">Staff</option><option value="admin">Administrator</option></select></label><label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} required autoComplete="current-password" placeholder="Enter workspace password" /></label><button className="primary-button" disabled={loginBusy}>{loginBusy ? 'Signing in…' : 'Sign in to queue'}<ArrowRight size={17} /></button><p className="muted-note">Credentials are verified by the backend. No default password is provided by this interface.</p></form></section>
+  // Keep hooks unconditional: staff authentication can change while this page remains mounted.
   const [departmentFilter,setDepartmentFilter]=useState('')
+  if (!loggedIn) return <section className="panel form-panel auth-panel"><PanelHeading icon={<LogIn size={19} />} title="Staff authentication" subtitle="Sign in to view patient identities and operate the queue." /><form className="data-form" onSubmit={login}><label>Access role<select value={role} onChange={e => setRole(e.target.value as 'staff' | 'admin')}><option value="staff">Staff</option><option value="admin">Administrator</option></select></label><label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} required autoComplete="current-password" placeholder="Enter workspace password" /></label><button className="primary-button" disabled={loginBusy}>{loginBusy ? 'Signing in…' : 'Sign in to queue'}<ArrowRight size={17} /></button><p className="muted-note">Credentials are verified by the backend. No default password is provided by this interface.</p></form></section>
   const departmentOptions=Array.from(new Set(waiting.map(token=>token.department||'Unassigned'))).sort()
   const filteredWaiting=waiting.filter(token=>!departmentFilter||(token.department||'Unassigned')===departmentFilter)
   const filteredServing=serving.filter(token=>!departmentFilter||(token.department||'Unassigned')===departmentFilter)
@@ -565,6 +569,9 @@ function ClinicianPage({token,setToken}:{token:string;setToken:(s:string)=>void}
   const [batchBusy,setBatchBusy]=useState(false)
   const [reassessing,setReassessing]=useState(false)
   const [reassessmentReason,setReassessmentReason]=useState('')
+  const [transferDepartment,setTransferDepartment]=useState('General Medicine')
+  const [transferReason,setTransferReason]=useState('')
+  const [transferBusy,setTransferBusy]=useState(false)
   const [alerts,setAlerts]=useState<Array<{alert_id:string;assessment_id:string;alert_code:string;severity:string;title:string;message:string;token_number:number;patient_name:string;created_at:string;acknowledged:boolean}>>([])
   const [alertBusy,setAlertBusy]=useState<string|null>(null)
   const loadAlerts=async()=>{
@@ -593,9 +600,23 @@ function ClinicianPage({token,setToken}:{token:string;setToken:(s:string)=>void}
   useEffect(()=>{void load()},[token,status])
   useEffect(()=>{if(!token)return;void loadAlerts();const timer=window.setInterval(()=>void loadAlerts(),15000);return()=>window.clearInterval(timer)},[token])
   const login=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setError('');try{const r=await api.post('/auth/clinician/login',{password});sessionStorage.setItem('qs_clinician_token',r.data.access_token);setToken(r.data.access_token);setPassword('')}catch(e){setError(errorMessage(e))}finally{setBusy(false)}}
-  const open=async(row:ClinicalAssessment)=>{setBusy(true);setError('');try{const [r,a,s]=await Promise.all([api.get<ClinicalAssessment>('/clinician/assessments/'+row.id,{headers}),api.get('/clinician/assessments/'+row.id+'/audit',{headers}),api.get<ClinicalSuggestion>('/clinician/assessments/'+row.id+'/suggestion',{headers}).catch(()=>null)]);setSelected(r.data);setAudit(a.data);setSuggestion(s?.data?.available?s.data:null);setSuggestionMessage(s?.data?.available===false?s.data.message||'Model is not trained yet.': '');setLevel(String(r.data.triage_level||3));setDepartment(r.data.department||'General Medicine');setFlags(r.data.red_flag_codes||[]);setNote('');setOverride('');setReassessing(false);setReassessmentReason('')}catch(e){setError(errorMessage(e))}finally{setBusy(false)}}
+  const open=async(row:ClinicalAssessment)=>{setBusy(true);setError('');try{const [r,a,s]=await Promise.all([api.get<ClinicalAssessment>('/clinician/assessments/'+row.id,{headers}),api.get('/clinician/assessments/'+row.id+'/audit',{headers}),api.get<ClinicalSuggestion>('/clinician/assessments/'+row.id+'/suggestion',{headers}).catch(()=>null)]);setSelected(r.data);setAudit(a.data);setSuggestion(s?.data?.available?s.data:null);setSuggestionMessage(s?.data?.available===false?s.data.message||'Model is not trained yet.': '');setLevel(String(r.data.triage_level||3));setDepartment(r.data.department||'General Medicine');setTransferDepartment(r.data.department||'General Medicine');setTransferReason('');setFlags(r.data.red_flag_codes||[]);setNote('');setOverride('');setReassessing(false);setReassessmentReason('')}catch(e){setError(errorMessage(e))}finally{setBusy(false)}}
   const submit=async(e:FormEvent)=>{e.preventDefault();if(!selected)return;setBusy(true);setError('');try{await api.post('/clinician/assessments/'+selected.id+'/review',{triage_level:Number(level),department,red_flag_codes:flags,reviewer_note:note,override_reason:override,model_suggestion:suggestion},{headers});setSelected(null);setSuggestion(null);setSuggestionMessage('');await load()}catch(e){setError(errorMessage(e))}finally{setBusy(false)}}
   const reassess=async(e:FormEvent)=>{e.preventDefault();if(!selected)return;if(!reassessmentReason.trim()){setError('A reason is required for reassessment.');return}setBusy(true);setError('');try{await api.post('/clinician/assessments/'+selected.id+'/reassess',{triage_level:Number(level),department,red_flag_codes:flags,reviewer_note:note,reason:reassessmentReason},{headers});setSelected(null);setReassessing(false);setReassessmentReason('');await load()}catch(e){setError(errorMessage(e))}finally{setBusy(false)}}
+  const transferDepartmentOnly=async(e:FormEvent)=>{
+    e.preventDefault()
+    if(!selected)return
+    setTransferBusy(true);setError('')
+    try{
+      await api.post('/clinician/assessments/'+selected.id+'/transfer',{department:transferDepartment,reason:transferReason},{headers})
+      const [detail,history]=await Promise.all([
+        api.get<ClinicalAssessment>('/clinician/assessments/'+selected.id,{headers}),
+        api.get('/clinician/assessments/'+selected.id+'/audit',{headers})
+      ])
+      setSelected(detail.data);setAudit(history.data);setDepartment(transferDepartment);setTransferReason('')
+    }catch(e){setError(errorMessage(e))}
+    finally{setTransferBusy(false)}
+  }
   if(!token)return <section className="panel form-panel auth-panel"><PanelHeading icon={<Stethoscope size={19}/>} title="Clinician sign in" subtitle="Restricted clinical review workspace."/><form className="data-form" onSubmit={login}><label>Clinician password<input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/></label><button className="primary-button" disabled={busy}>{busy?'Signing in…':'Sign in as clinician'}</button><p className="muted-note">The backend must have QS_CLINICIAN_PASSWORD configured. Do not use a shared public password in production.</p></form></section>
   return <div className="dashboard-grid clinician-grid">{error&&<div className="notice-banner error-banner" role="alert">{error}</div>}<section className="panel"><div className="panel-header"><div><div className="panel-title"><Bell size={19}/><h3>Clinical alert centre</h3></div><p>Refreshes every 15 seconds. Alerts reflect recorded clinical assessments, not autonomous monitoring.</p></div><span className="session-token">{alerts.filter(a=>!a.acknowledged).length} unacknowledged</span></div>{alerts.length?alerts.map(item=><div className="message-item" key={item.alert_id}><div><p><strong>{item.severity==='urgent'?'Urgent · ':''}{item.title}</strong> · #{item.token_number} · {item.patient_name}</p><small>{item.message} · {new Date(item.created_at).toLocaleString()}</small><p>{item.alert_code}</p></div>{item.acknowledged?<span className="muted-note">Acknowledged</span>:<button className="secondary-button" disabled={alertBusy===item.alert_id} onClick={()=>void acknowledgeAlert(item)}>{alertBusy===item.alert_id?'Saving…':'Acknowledge'}</button>}</div>):<p className="empty-inline">No active clinical alerts in the latest feed.</p>}<p className="muted-note">Acknowledgement records the signed-in clinician role in the assessment audit trail. It does not clear a red flag or replace required clinical action.</p></section><section className="panel"><div className="panel-header"><div><div className="panel-title"><ClipboardList size={19}/><h3>Assessment worklist</h3></div><p>Review intake records submitted by patients.</p></div><button className="secondary-button" onClick={()=>{sessionStorage.removeItem('qs_clinician_token');setToken('');setSelected(null);setSuggestion(null);setSuggestionMessage('')}}><LogOut size={15}/>Sign out</button></div><div className="action-row"><select value={status} onChange={e=>setStatus(e.target.value)}><option value="pending_review">Pending review</option><option value="reviewed">Reviewed</option><option value="all">All assessments</option></select><button className="secondary-button" onClick={()=>void load()}><RefreshCw size={15}/>Refresh</button><button className="secondary-button" disabled={!rows.length||batchBusy} onClick={()=>void runBatchOverview()}>{batchBusy?'Preparing…':'Build priority board (up to 50)'}</button></div>{batchOverview&&<div className="settings-block"><strong>Smart batch priority board · {batchOverview.count} records</strong><p>{batchOverview.message}</p><h4>Clinician-confirmed priority order</h4>{batchOverview.reviewed_priority_order.map((item:any)=><div className="message-item" key={String(item.assessment_id)}><div><p><strong>Level {item.triage_level} · #{item.token_number} · {item.patient_name}</strong> · {item.department||'Department not recorded'}</p><small>{item.red_flag_codes?.length?'Clinician-recorded flags: '+item.red_flag_codes.join(', '):'No clinician-recorded red flags'} · {item.intake_complete?'Intake complete':'Missing: '+(item.missing_information||[]).join(', ')}</small><p className="muted-note">{item.chief_complaint_excerpt||'No complaint recorded'}</p></div></div>)}{!batchOverview.reviewed_priority_order.length&&<p className="empty-inline">No clinician-reviewed patients in this batch yet.</p>}<h4>Awaiting clinician review · not ranked</h4>{batchOverview.awaiting_clinician_review.map((item:any)=><div className="message-item" key={String(item.assessment_id)}><div><p><strong>#{item.token_number} · {item.patient_name}</strong> · Review required</p><small>{item.intake_complete?'Intake complete':'Missing: '+(item.missing_information||[]).join(', ')}</small><p className="muted-note">{item.chief_complaint_excerpt||'No complaint recorded'}</p></div></div>)}{batchOverview.unavailable.map((item:any)=><p key={String(item.assessment_id)}>Record {String(item.assessment_id)} · {item.error}</p>)}</div>}{rows.length?rows.map(row=><button key={row.id} className={'patient-session '+(selected?.id===row.id?'selected':'')} onClick={()=>void open(row)}><span className="session-token">#{row.token_number}</span><span><strong>{row.patient_name}</strong><small>{row.assessment_status} · {new Date(row.created_at).toLocaleString()}</small></span><ArrowRight size={16}/></button>):<p className="empty-inline">No assessments in this filter.</p>}</section>
   <section className="panel"><PanelHeading icon={<ShieldCheck size={19}/>} title="Clinician assessment" subtitle="Only a qualified clinician may record the assessment and priority."/>
@@ -604,7 +625,14 @@ function ClinicianPage({token,setToken}:{token:string;setToken:(s:string)=>void}
     {selected.intake_quality&&<div className="settings-block"><strong>Intake completeness</strong><p>{selected.intake_quality.complete?'Required intake fields are present.':'Additional information is required before the experimental model can be interpreted.'}</p>{selected.intake_quality.missing_information.length>0&&<p>Missing: {selected.intake_quality.missing_information.join(', ')}</p>}<p className="muted-note">{selected.intake_quality.note}</p></div>}
      {suggestion&&<div className="settings-block"><strong>AI-assisted suggestion · Experimental synthetic-data model</strong>{suggestion.abstained?<><p>{suggestion.message||'The model abstained. Manual assessment is required.'}</p>{suggestion.abstention_reason&&<p>Abstention reason: {suggestion.abstention_reason}</p>}</>:<><p>Suggested level: <strong>Level {suggestion.triage_level}</strong> · {suggestion.department}</p><p>Suggested red flags: {suggestion.red_flag_codes?.length?suggestion.red_flag_codes.join(', '):'No model red flags returned'}</p>{suggestion.confidence!=null&&<p>Experimental model probability: {Math.round(suggestion.confidence*100)}% (not clinical certainty)</p>}{suggestion.department_confidence!=null&&<p>Department model probability: {Math.round(suggestion.department_confidence*100)}%</p>}{selected.assessment_status==='pending_review'&&<button type="button" className="secondary-button" onClick={()=>{if(suggestion.triage_level)setLevel(String(suggestion.triage_level));if(suggestion.department)setDepartment(suggestion.department);setFlags(suggestion.red_flag_codes||[])}}>Apply suggestion to review draft</button>}</>}<p>Prediction source: {suggestion.prediction_source||'Not reported'}</p>{suggestion.reason_codes&&suggestion.reason_codes.length>0&&<p>Reason codes: {suggestion.reason_codes.join(', ')}</p>}{suggestion.safety_triggers&&suggestion.safety_triggers.length>0&&<p>Safety-rule triggers: {suggestion.safety_triggers.join(', ')}</p>}<p className="muted-note">{suggestion.clinical_validation||'This is an experimental hackathon model, not clinically validated. Verify the patient independently; the clinician makes and records the final decision.'}</p></div>}
     {selected.assessment_status==='pending_review'?<form className="data-form" onSubmit={submit}><label>Clinician-assigned priority<select value={level} onChange={e=>setLevel(e.target.value)}>{[1,2,3,4,5].map(n=><option key={n} value={n}>Level {n}</option>)}</select></label><label>Department<select value={department} onChange={e=>setDepartment(e.target.value)}>{departments.map(d=><option key={d}>{d}</option>)}</select></label><fieldset className="flag-field"><legend>Red flags identified by clinician</legend>{redFlagOptions.map(f=><label key={f}><input type="checkbox" checked={flags.includes(f)} onChange={e=>setFlags(v=>e.target.checked?[...v,f]:v.filter(x=>x!==f))}/>{f}</label>)}</fieldset><label>Clinical review note<textarea value={note} maxLength={2000} onChange={e=>setNote(e.target.value)}/></label><label>AI override reason {suggestion&&!suggestion.abstained&&((suggestion.triage_level!=null&&Number(level)!==suggestion.triage_level)||(Boolean(suggestion.department)&&department!==suggestion.department))?'(required)':'(optional)'}<textarea value={override} maxLength={1000} required={Boolean(suggestion&&!suggestion.abstained&&((suggestion.triage_level!=null&&Number(level)!==suggestion.triage_level)||(suggestion.department&&department!==suggestion.department)))} onChange={e=>setOverride(e.target.value)}/></label><button className="primary-button" disabled={busy}>Save clinician review</button></form>:<div><div className="notice-banner success-banner">Reviewed · Level {selected.triage_level} · {selected.department}</div><button type="button" className="secondary-button" onClick={()=>{setReassessing(value=>!value);setReassessmentReason('')}}>{reassessing?'Cancel reassessment':'Reassess / update department'}</button>{reassessing&&<form className="data-form" onSubmit={reassess}><label>Updated clinician priority<select value={level} onChange={e=>setLevel(e.target.value)}>{[1,2,3,4,5].map(n=><option key={n} value={n}>Level {n}</option>)}</select></label><label>Updated department<select value={department} onChange={e=>setDepartment(e.target.value)}>{departments.map(d=><option key={d}>{d}</option>)}</select></label><fieldset className="flag-field"><legend>Red flags identified during reassessment</legend>{redFlagOptions.map(f=><label key={f}><input type="checkbox" checked={flags.includes(f)} onChange={e=>setFlags(v=>e.target.checked?[...v,f]:v.filter(x=>x!==f))}/>{f}</label>)}</fieldset><label>Reason for reassessment<textarea value={reassessmentReason} maxLength={1000} required onChange={e=>setReassessmentReason(e.target.value)} placeholder="Document why the clinician is changing the current assessment."/></label><label>Reassessment note<textarea value={note} maxLength={2000} onChange={e=>setNote(e.target.value)}/></label><button className="primary-button" disabled={busy}>{busy?'Saving…':'Save reassessment'}</button></form>}</div>}
-    <div className="message-list"><h4>Audit trail</h4>{audit.map((a,i)=><div className="message-item" key={i}><div><p>{a.action} · {a.actor_role}</p><small>{new Date(a.created_at).toLocaleString()}</small></div></div>)}</div></>:<p className="empty-inline">Select an assessment to review.</p>}
+    {selected.assessment_status==='reviewed'&&<form className="data-form department-transfer-form" onSubmit={transferDepartmentOnly}>
+      <PanelHeading icon={<Building2 size={18}/>} title="Department reassignment" subtitle="For active patients only. This changes the operational destination, not clinical priority."/>
+      <label>New department<select value={transferDepartment} onChange={e=>setTransferDepartment(e.target.value)}>{departments.map(d=><option key={d}>{d}</option>)}</select></label>
+      <label>Reason for transfer<textarea value={transferReason} maxLength={1000} minLength={5} required onChange={e=>setTransferReason(e.target.value)} placeholder="Explain the operational reason for reassignment."/></label>
+      <button className="secondary-button" disabled={transferBusy||!transferReason.trim()||transferDepartment===selected.department}>{transferBusy?'Recording transfer…':'Record department transfer'}</button>
+      <p className="muted-note">The transfer is restricted to clinicians/administrators and is added to the assessment audit trail. The server rejects inactive patients and unchanged departments.</p>
+    </form>}
+    <div className="message-list"><h4>Audit trail</h4>{audit.map((a,i)=><div className="message-item" key={i}><div><p>{a.action} · {a.actor_role}</p>{a.action==='department_transfer'&&<small>{String(a.details?.previous_department||'Unassigned')} → {String(a.details?.new_department||'')} · {String(a.details?.reason||'No reason returned')}</small>}<small>{new Date(a.created_at).toLocaleString()}</small></div></div>)}</div></>:<p className="empty-inline">Select an assessment to review.</p>}
   </section></div>
 }
 
@@ -625,8 +653,20 @@ type CapacitySimulation = {
   estimated_service_capacity: number; projected_served: number; projected_backlog: number;
   projected_utilization_pct: number; projected_wait_after_horizon_min: number; disclaimer: string;
 }
+type OperationalHistory = {
+  period_days: number;
+  totals: { registered: number; completed: number; cancelled: number };
+  daily: Array<{ date: string; registered: number; completed: number; cancelled: number; average_wait_min: number | null; average_service_min: number | null }>;
+  departments: Array<{ department: string; patients: number; completed: number }>;
+  privacy: string;
+  limitations: string;
+}
 function CapacityPage({venueId,loggedIn}:{venueId:string;loggedIn:boolean}) {
   const [snapshot,setSnapshot]=useState<CapacitySnapshot|null>(null)
+  const [history,setHistory]=useState<OperationalHistory|null>(null)
+  const [historyDays,setHistoryDays]=useState(30)
+  const [historyBusy,setHistoryBusy]=useState(false)
+  const [historyError,setHistoryError]=useState('')
   const [scenario,setScenario]=useState<CapacityScenario>({horizon_minutes:60,counters:5,avg_service_min:15,arrival_rate_per_hour:8,surge_factor:1,break_minutes:0})
   const [simulation,setSimulation]=useState<CapacitySimulation|null>(null)
   const [busy,setBusy]=useState(false)
@@ -634,7 +674,15 @@ function CapacityPage({venueId,loggedIn}:{venueId:string;loggedIn:boolean}) {
   const alerts = Array.isArray(snapshot?.alerts) ? snapshot.alerts : []
   const departments = Array.isArray(snapshot?.departments) ? snapshot.departments : []
   const load=async()=>{if(!venueId||!loggedIn)return;setBusy(true);setError('');try{const r=await api.get<CapacitySnapshot>('/operations/capacity/'+encodeURIComponent(venueId));setSnapshot(r.data && typeof r.data === 'object' ? r.data : null)}catch(e){setError(errorMessage(e))}finally{setBusy(false)}}
+  const loadHistory=async()=>{
+    if(!venueId||!loggedIn){setHistory(null);return}
+    setHistoryBusy(true);setHistoryError('')
+    try{const r=await api.get<OperationalHistory>('/operations/history/'+encodeURIComponent(venueId),{params:{days:historyDays}});setHistory(r.data)}
+    catch(e){setHistoryError(errorMessage(e))}
+    finally{setHistoryBusy(false)}
+  }
   useEffect(()=>{setSnapshot(null);setSimulation(null);void load()},[venueId,loggedIn])
+  useEffect(()=>{setHistory(null);void loadHistory()},[venueId,loggedIn,historyDays])
   const runSimulation=async(e:FormEvent)=>{e.preventDefault();if(!venueId)return;setBusy(true);setError('');try{const r=await api.post<CapacitySimulation>('/operations/simulate/'+encodeURIComponent(venueId),scenario);setSimulation(r.data)}catch(e){setError(errorMessage(e))}finally{setBusy(false)}}
   if(!loggedIn)return <section className="panel"><p className="empty-inline">Staff or administrator sign-in is required. Open Patient Queue to authenticate before viewing operational capacity.</p></section>
   return <div className="dashboard-content">
@@ -661,6 +709,29 @@ function CapacityPage({venueId,loggedIn}:{venueId:string;loggedIn:boolean}) {
       {departments.length ? <div className="table-wrap"><table className="queue-table"><thead><tr><th>Department</th><th>Waiting</th><th>Serving</th><th>Estimated wait</th><th>Confidence</th></tr></thead><tbody>{departments.map(d=><tr key={d.department}><td>{d.department}</td><td>{d.waiting}</td><td>{d.serving}</td><td>{d.estimated_wait_min} min ({Array.isArray(d.wait_range_min) && d.wait_range_min.length >= 2 ? `${d.wait_range_min[0]}–${d.wait_range_min[1]}` : 'range unavailable'} min)</td><td>{d.confidence}</td></tr>)}</tbody></table></div> : <p className="empty-inline">No active department workload.</p>}
       <p className="muted-note">{snapshot?.forecast_disclaimer||'Wait estimates are operational planning ranges, not guaranteed appointment times.'} Estimates use a venue fallback until at least three completed service samples are available; confidence remains low with fewer than ten samples.</p><p className="muted-note">{snapshot?.experimental_ml_wait_notice}</p>
     </section>
+    <section className="panel history-panel">
+      <div className="panel-header"><div><div className="panel-title"><Activity size={19}/><h3>Historical flow intelligence</h3></div><p>Daily aggregate activity over the last {historyDays} days. No patient identifiers are exposed.</p></div><div className="action-row"><label>History window<select value={historyDays} onChange={e=>setHistoryDays(Number(e.target.value))}><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option></select></label><button className="secondary-button" onClick={()=>void loadHistory()} disabled={historyBusy}><RefreshCw size={15}/>{historyBusy?'Loading…':'Refresh history'}</button></div></div>
+      {historyError&&<div className="notice-banner error-banner" role="alert">{historyError}</div>}
+      {history&&<><div className="history-total-grid">
+        <div><span>Registered</span><strong>{history.totals.registered}</strong></div>
+        <div><span>Completed</span><strong>{history.totals.completed}</strong></div>
+        <div><span>Cancelled</span><strong>{history.totals.cancelled}</strong></div>
+      </div>
+      <div className="history-chart" role="img" aria-label={"Daily registrations and completed visits for the last "+historyDays+" days"}>
+        {history.daily.filter((_,index)=>index%Math.max(1,Math.ceil(history.daily.length/15))===0||index===history.daily.length-1).map(day=>{
+          const maximum=Math.max(1,...history.daily.map(item=>Math.max(item.registered,item.completed)))
+          return <div className="history-day" key={day.date} title={day.date+': '+day.registered+' registered, '+day.completed+' completed'}>
+            <span className="history-day-label">{day.date.slice(5)}</span>
+            <div className="history-bar-pair"><i className="history-registered" style={{height:Math.max(2,day.registered/maximum*100)+'%'}}/><i className="history-completed" style={{height:Math.max(2,day.completed/maximum*100)+'%'}}/></div>
+          </div>
+        })}
+      </div>
+      <div className="history-legend"><span><i className="history-registered-key"/>Registered</span><span><i className="history-completed-key"/>Completed</span></div>
+      <h4>Department activity</h4>
+      {history.departments.length?<div className="table-wrap"><table className="queue-table"><thead><tr><th>Department</th><th>Patients</th><th>Completed</th></tr></thead><tbody>{history.departments.map(item=><tr key={item.department}><td>{item.department}</td><td>{item.patients}</td><td>{item.completed}</td></tr>)}</tbody></table></div>:<p className="empty-inline">No historical department activity in this period.</p>}
+      <p className="muted-note">{history.privacy} {history.limitations}</p></>}
+      {!history&&historyBusy&&<p className="empty-inline">Loading aggregate operational history…</p>}
+    </section>
     <section className="panel form-panel">
       <PanelHeading icon={<Gauge size={19}/>} title="Digital-twin scenario lab" subtitle="Change assumptions and explore a hypothetical future queue. This does not change live operations."/>
       <form className="data-form" onSubmit={runSimulation}>
@@ -677,6 +748,55 @@ function CapacityPage({venueId,loggedIn}:{venueId:string;loggedIn:boolean}) {
       {simulation&&<div className="settings-block"><strong>Scenario result · Simulation only</strong><div className="patient-stats"><div><span>Projected arrivals</span><strong>{simulation.projected_arrivals}</strong></div><div><span>Estimated service capacity</span><strong>{simulation.estimated_service_capacity}</strong></div><div><span>Projected backlog</span><strong>{simulation.projected_backlog}</strong></div></div><p>Projected counter utilisation: <strong>{simulation.projected_utilization_pct}%</strong> · Estimated wait after horizon: <strong>{simulation.projected_wait_after_horizon_min} min</strong></p><p className="muted-note">{simulation.disclaimer}</p><div className="form-note"><ShieldCheck size={17}/>Live queue modified: no. Scenario inputs are not applied to hospital settings.</div></div>}
     </section>
   </div>
+}
+
+
+type BulkRegistrationResponse = {
+  submitted:number; created:number; rejected:number; warning:string;
+  results:Array<{row:number;ok:boolean;token_id?:string;token_number?:number;access_key?:string;error?:string}>
+}
+function BulkRegistrationPanel({venueId,loggedIn}:{venueId:string;loggedIn:boolean}) {
+  const [csv,setCsv]=useState('')
+  const [result,setResult]=useState<BulkRegistrationResponse|null>(null)
+  const [showAccessKeys,setShowAccessKeys]=useState(false)
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  const submit=async(event:FormEvent)=>{
+    event.preventDefault()
+    if(!venueId)return
+    setBusy(true);setError('');setResult(null)
+    try{
+      const lines=csv.split(/\r?\n/).map(line=>line.trim()).filter(Boolean)
+      const data=lines.filter((line,index)=>!(index===0&&/^name\s*,/i.test(line)))
+      if(!data.length)throw new Error('Add at least one patient row.')
+      if(data.length>50)throw new Error('A batch can contain at most 50 patients.')
+      const records=data.map((line,index)=>{
+        const [name,phone,travel]=line.split(',').map(value=>value.trim())
+        if(!name||!phone)throw new Error('Row '+(index+1)+' must contain name and phone.')
+        const travel_min=travel?Number(travel):15
+        if(!Number.isInteger(travel_min)||travel_min<0||travel_min>180)throw new Error('Row '+(index+1)+' has an invalid travel time.')
+        return {name,phone,travel_min}
+      })
+      const response=await api.post<BulkRegistrationResponse>('/staff/bulk-register/'+encodeURIComponent(venueId),{records})
+      setResult(response.data)
+      setShowAccessKeys(false)
+    }catch(e){setError(e instanceof Error?e.message:errorMessage(e))}
+    finally{setBusy(false)}
+  }
+  return <section className="panel form-panel bulk-registration-panel">
+    <PanelHeading icon={<Users size={19}/>} title="Staff bulk registration" subtitle="Register up to 50 patients in one submission. Individual row outcomes are returned."/>
+    {!loggedIn?<p className="empty-inline">Staff or administrator sign-in is required. Open Patient Queue to authenticate before using bulk registration.</p>:<>
+      <form className="data-form" onSubmit={submit}>
+        <label>Patient rows · CSV<textarea value={csv} onChange={e=>setCsv(e.target.value)} rows={6} placeholder={'Name,Phone,Travel minutes\nAarav Kumar,9876543210,15\nMira Shah,9876543211,20'} required/></label>
+        <p className="muted-note">Use one patient per line: name, phone, travel minutes. Do not include commas inside names. Leave travel time blank to use 15 minutes. Maximum 50 rows.</p>
+        {error&&<div className="notice-banner error-banner" role="alert">{error}</div>}
+        <button className="primary-button" disabled={busy||!csv.trim()}>{busy?'Registering batch…':'Register patient batch'}<ArrowRight size={16}/></button>
+      </form>
+      {result&&<div className="settings-block"><div className="panel-header"><strong>Batch result · {result.created} created · {result.rejected} rejected</strong><div className="action-row"><button type="button" className="secondary-button" onClick={()=>setShowAccessKeys(value=>!value)}>{showAccessKeys?'Hide access keys':'Reveal access keys'}</button><button type="button" className="secondary-button" onClick={()=>{setResult(null);setShowAccessKeys(false)}}>Clear results</button></div></div><p className="muted-note">{result.warning}</p>
+        <div className="bulk-result-list">{result.results.map(item=><div className="message-item" key={item.row}><div><p><strong>CSV row {item.row}</strong> · {item.ok?'Token #'+item.token_number:'Rejected'}</p>{item.ok?<p className="bulk-access-key"><span>One-time patient access key</span><code>{showAccessKeys?item.access_key:'Hidden — reveal to hand to the patient'}</code></p>:<small>{item.error}</small>}</div><span className={'status-pill '+(item.ok?'done':'cancelled')}>{item.ok?'Created':'Rejected'}</span></div>)}</div>
+      </div>}
+    </>}
+  </section>
 }
 
 export default App

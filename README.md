@@ -43,6 +43,7 @@
 ### Patient registration and tracking
 
 - Patient registration creates a queue token and a one-time access key.
+- Staff and administrators can submit up to 50 patient registrations in a batch. Each row reports success or validation/conflict failure; successful patient access keys are returned once for private handoff. Batch registration is rate-limited and is not yet idempotent, so do not blindly retry a timed-out batch.
 - The backend stores a hash of the access key rather than the raw key.
 - Patients can view their token status, queue position, estimated wait, and messages.
 - Patients can confirm their presence or cancel their token.
@@ -64,6 +65,7 @@
 - PDF, PNG, and JPEG slip extraction is supported within configured file limits. OCR output is a draft and must be checked against the original document.
 - Authenticated clinicians record the reviewed priority level, department, red flags, and notes.
 - A clinician can reassess an active patient. Reassessment requires a reason and creates an audit event.
+- A clinician or administrator can explicitly reassign an active, reviewed patient to another department. A reason is mandatory and the reassignment is recorded in the clinical audit trail.
 - The ML suggestion is advisory only. It does not write a clinical decision or change queue priority.
 
 ### Observation Watch
@@ -86,6 +88,7 @@
 - Low sample counts are labelled as low confidence.
 - Congestion indicators highlight conditions such as all counters being busy, high waiting workload per counter, or a recorded venue delay.
 - A read-only scenario calculator explores changes in time horizon, counters, service duration, arrival rate, demand surge, and break time.
+- A protected historical operations endpoint and Capacity Intelligence panel summarise daily registrations, completions, cancellations and department activity over a configurable 7–90 day window. The response contains aggregates only, not patient identifiers.
 - Scenario calculations do not create tokens or modify live venue settings.
 
 ### Experimental machine learning
@@ -166,6 +169,7 @@ Further technical notes:
 - [ML methodology and reproducibility](docs/ML_METHODOLOGY.md)
 - [Implementation audit and known gaps](docs/IMPLEMENTATION_AUDIT.md)
 - [Presentation runbook](docs/PRESENTATION_RUNBOOK.md)
+- [Advancement sprint and remaining production blockers](docs/ADVANCEMENT_SPRINT.md)
 - [Source-code ZIP instructions](SUBMISSION_GUIDE.md)
 
 ## Requirements
@@ -365,6 +369,27 @@ docker compose logs -f app
 Compose mounts the named volume `queuesense_data` at `/data`. The database is stored at `/data/queue.db` inside the container and survives ordinary container restarts and image rebuilds as long as the volume is retained.
 
 **Do not run `docker compose down -v` if you need to preserve the database.** The `-v` option removes the named volume.
+
+### SQLite backup and verification
+
+The repository includes a consistent online backup utility and a read-only verifier. From the repository root:
+
+```powershell
+python scripts\backup_database.py --destination backups\queuesense-backup.db
+python scripts\verify_database_backup.py backups\queuesense-backup.db
+```
+
+The backup utility refuses to overwrite an existing file. Store backups outside the public web root, restrict filesystem access, define a retention policy, and protect backup files as sensitive data. These utilities do not replace an off-site backup strategy or a tested disaster-recovery process.
+
+### Advancement API endpoints
+
+| Endpoint | Access | Purpose |
+|---|---|---|
+| `POST /staff/bulk-register/{venue_id}` | Staff/admin | Submit up to 50 patient registrations with per-row outcomes and one-time access-key delivery. |
+| `POST /clinician/assessments/{assessment_id}/transfer` | Clinician/admin | Reassign an active reviewed patient to a new department with a mandatory reason and audit event. |
+| `GET /operations/history/{venue_id}?days=30` | Staff/admin | Return aggregate daily and department-level operational history for 7–90 days. |
+
+Bulk registration returns bearer access keys to the authenticated staff session. Keep the response private. Successful rows commit independently and the endpoint is not idempotent yet; do not blindly retry a timed-out batch.
 
 ## API documentation and health check
 

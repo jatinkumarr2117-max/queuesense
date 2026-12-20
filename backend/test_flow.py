@@ -1,4 +1,5 @@
 import pytest
+from fastapi.testclient import TestClient
 
 import db
 import services
@@ -740,3 +741,16 @@ def test_capacity_simulation_handles_zero_arrivals_and_breaks(database):
     assert result["estimated_service_capacity"] == 0
     assert result["projected_backlog"] == 0
     assert result["projected_utilization_pct"] == 0
+
+def test_security_headers_support_voice_input_and_block_geolocation(database):
+    from main import app
+
+    with TestClient(app) as client:
+        response = client.get("/health")
+
+    assert response.status_code == 200
+    assert response.headers["permissions-policy"] == (
+        "camera=(self), microphone=(self), geolocation=()"
+    )
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"

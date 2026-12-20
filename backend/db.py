@@ -93,6 +93,9 @@ def init():
         CREATE INDEX IF NOT EXISTS idx_clinical_assessments_status
         ON clinical_assessments(assessment_status, created_at);
 
+        CREATE INDEX IF NOT EXISTS idx_clinical_assessments_token_created
+        ON clinical_assessments(token_id, created_at DESC);
+
         CREATE TABLE IF NOT EXISTS clinical_assessment_audit(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             assessment_id TEXT NOT NULL,
@@ -104,6 +107,9 @@ def init():
 
         CREATE INDEX IF NOT EXISTS idx_tokens_queue
         ON tokens(venue_id, status, priority DESC, number);
+
+        CREATE INDEX IF NOT EXISTS idx_tokens_venue_joined
+        ON tokens(venue_id, joined_at);
 
         CREATE INDEX IF NOT EXISTS idx_messages_token
         ON messages(token_id, id);
