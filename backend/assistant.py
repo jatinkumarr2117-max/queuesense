@@ -69,7 +69,11 @@ def _medical_safety_reply(message: str) -> str | None:
     medical_terms = (
         "diagnose", "diagnosis", "what disease", "what illness", "treatment",
         "which medicine", "medication", "dosage", "prescription", "symptoms",
-        "should i take", "is it serious",
+        "should i take", "is it serious", "i feel dizzy", "dizziness",
+        "fever", "cough", "headache", "nausea", "vomiting", "weakness",
+        "blood pressure", "oxygen level", "spo2", "pulse rate", "temperature",
+        "pregnant", "pregnancy", "infection", "swelling", "injury", "wound",
+        "rash", "stomach ache", "back pain", "shortness of breath",
     )
     if any(term in text for term in medical_terms):
         return (
