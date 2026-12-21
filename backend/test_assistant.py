@@ -10,6 +10,7 @@ import services
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "assistant-test.sqlite3"))
     monkeypatch.setenv("QS_AUTH_SECRET", "assistant-test-secret-at-least-32-characters")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.setenv("QS_STAFF_PASSWORD", "assistant-staff-password")
     monkeypatch.setenv("QS_ADMIN_PASSWORD", "assistant-admin-password")
     monkeypatch.setenv("QS_CLINICIAN_PASSWORD", "assistant-clinician-password")
