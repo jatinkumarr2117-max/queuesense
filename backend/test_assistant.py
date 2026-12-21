@@ -125,7 +125,7 @@ def test_clinician_assistant_returns_aggregate_review_counts_only(client):
     data = response.json()
     assert data["role"] == "clinician"
     assert "pending review" in data["reply"].lower()
-    assert patient["name"] not in data["reply"]
+    assert "Assistant Test Patient" not in data["reply"]
 
 
 def test_public_assistant_rejects_unconfigured_venue_ids(client):
