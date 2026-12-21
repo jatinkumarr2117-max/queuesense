@@ -96,7 +96,7 @@ export default function QueueSenseAssistant({ mode, venueId, staffToken, clinici
           <h3>How can we help you today?</h3>
           <p className="qs-assistant-intro">Get help with hospital queues, patient updates and day-to-day workflows. Choose a question below or type your own.</p>
           <div className="qs-assistant-suggestions">
-            {quickPrompts.map(prompt => <button key={prompt} type="button" onClick={() => void send(prompt)}><span>{prompt}</span><span className="qs-suggestion-arrow}>›</span></button>)}
+            {quickPrompts.map(prompt => <button key={prompt} type="button" onClick={() => void send(prompt)}><span>{prompt}</span><span className="qs-suggestion-arrow">›</span></button>)}
           </div>
           <div className="qs-assistant-human-note"><ClipboardList size={15}/><span>For urgent medical concerns, please contact hospital staff directly.</span></div>
         </div>}
