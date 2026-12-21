@@ -50,7 +50,7 @@ def test_public_assistant_returns_only_aggregate_queue_data(client):
     data = response.json()
     assert data["role"] == "public"
     assert "waiting" in data["reply"].lower()
-    assert patient["name"] not in data["reply"]
+    assert "Assistant Test Patient" not in data["reply"]
     assert str(patient["token_id"]) not in data["reply"]
 
 
