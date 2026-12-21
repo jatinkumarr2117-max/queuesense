@@ -1,0 +1,43 @@
+.qs-assistant-page { padding: 0; overflow: hidden; min-height: min(760px, calc(100vh - 230px)); display: flex; flex-direction: column; }
+.qs-assistant-floating-panel { position: fixed; z-index: 120; right: 26px; bottom: 92px; width: min(410px, calc(100vw - 32px)); height: min(650px, calc(100vh - 125px)); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border); border-radius: 22px; background: var(--surface); color: var(--text); box-shadow: 0 24px 80px rgba(0,0,0,.38); animation: qs-assistant-rise .24s ease-out; }
+.qs-assistant-launcher { position: fixed; z-index: 121; right: 26px; bottom: 24px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; padding: 0 19px; border: 1px solid rgba(25,201,149,.55); border-radius: 999px; color: #06130f; background: linear-gradient(135deg,#72e2bb,#19c995); font-weight: 800; box-shadow: 0 10px 35px rgba(25,201,149,.3); cursor: pointer; transition: transform .2s, box-shadow .2s; }
+.qs-assistant-launcher:hover { transform: translateY(-3px); box-shadow: 0 14px 42px rgba(25,201,149,.4); }
+.qs-assistant-launcher i,.qs-assistant-brand small i { width: 7px; height: 7px; border-radius: 50%; background: #19c995; box-shadow: 0 0 10px #19c995; }
+.qs-assistant-launcher.is-open { min-width: 54px; padding: 0; }
+.qs-assistant-page .qs-assistant-heading,.qs-assistant-floating-panel .qs-assistant-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px 20px; border-bottom:1px solid var(--border); }
+.qs-assistant-brand { display:flex; align-items:center; gap:12px; }
+.qs-assistant-avatar { width:42px; height:42px; display:grid; place-items:center; border-radius:14px; color:var(--emerald); background:rgba(25,201,149,.12); }
+.qs-assistant-brand strong,.qs-assistant-brand small { display:block; }
+.qs-assistant-brand strong { font-size:15px; }
+.qs-assistant-brand small { display:flex; align-items:center; gap:7px; margin-top:4px; color:var(--muted); text-transform:capitalize; font-size:11px; }
+.qs-assistant-actions { display:flex; gap:6px; }
+.qs-assistant-actions button,.qs-assistant-clear { display:inline-flex; align-items:center; gap:6px; justify-content:center; border:1px solid var(--border); border-radius:10px; padding:8px; background:var(--surface-hover); color:var(--text); cursor:pointer; }
+.qs-assistant-context { display:flex; align-items:center; gap:8px; padding:10px 20px; color:var(--muted); font-size:11px; border-bottom:1px solid var(--border); }
+.qs-assistant-context svg { color:var(--emerald); flex-shrink:0; }
+.qs-assistant-messages { flex:1; min-height:220px; overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:14px; }
+.qs-assistant-welcome { margin:auto; max-width:460px; text-align:center; }
+.qs-assistant-spark { width:48px; height:48px; margin:0 auto 12px; display:grid; place-items:center; border-radius:16px; color:var(--emerald); background:rgba(25,201,149,.12); }
+.qs-assistant-welcome h3 { margin:0 0 7px; font-size:23px; }
+.qs-assistant-welcome p { margin:0 auto 18px; max-width:390px; color:var(--muted); font-size:13px; line-height:1.6; }
+.qs-assistant-suggestions { display:grid; gap:8px; text-align:left; }
+.qs-assistant-suggestions button { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 13px; border:1px solid var(--border); border-radius:12px; color:var(--text); background:var(--surface-hover); cursor:pointer; font-size:12px; transition:border-color .2s, transform .2s; }
+.qs-assistant-suggestions button:hover { border-color:var(--emerald); transform:translateX(3px); }
+.qs-chat-row { display:flex; }
+.qs-chat-row.user { justify-content:flex-end; }
+.qs-chat-bubble { max-width:88%; padding:12px 14px; border:1px solid var(--border); border-radius:15px 15px 15px 4px; color:var(--text); background:var(--surface-hover); font-size:13px; line-height:1.6; white-space:pre-wrap; }
+.qs-chat-row.user .qs-chat-bubble { border-color:rgba(25,201,149,.35); border-radius:15px 15px 4px 15px; background:rgba(25,201,149,.13); }
+.qs-chat-bubble small { display:block; margin-top:7px; color:var(--muted); font-size:10px; }
+.qs-typing { display:flex; gap:5px; padding:15px; }
+.qs-typing i { width:6px; height:6px; border-radius:50%; background:var(--emerald); animation:qs-assistant-bounce .9s infinite ease-in-out; }
+.qs-typing i:nth-child(2) { animation-delay:.12s; }.qs-typing i:nth-child(3) { animation-delay:.24s; }
+.qs-assistant-composer { display:flex; gap:9px; padding:14px; border-top:1px solid var(--border); }
+.qs-assistant-composer input { flex:1; min-width:0; padding:12px 14px; border:1px solid var(--border); border-radius:12px; outline:none; color:var(--text); background:var(--background); }
+.qs-assistant-composer input:focus { border-color:var(--emerald); box-shadow:0 0 0 3px rgba(25,201,149,.1); }
+.qs-assistant-composer button { width:44px; flex-shrink:0; display:grid; place-items:center; border:0; border-radius:12px; color:#06130f; background:var(--emerald); cursor:pointer; }
+.qs-assistant-composer button:disabled { opacity:.45; cursor:not-allowed; }
+.qs-assistant-disclaimer { margin:0; padding:0 16px 13px; color:var(--muted); text-align:center; font-size:10px; }
+.qs-assistant-error { margin:0 14px; padding:9px 11px; border-radius:10px; color:#ffb4b4; background:rgba(220,60,60,.1); font-size:12px; }
+@keyframes qs-assistant-rise { from { opacity:0; transform:translateY(12px) scale(.98); } to { opacity:1; transform:translateY(0) scale(1); } }
+@keyframes qs-assistant-bounce { 0%,60%,100% { transform:translateY(0); opacity:.5; } 30% { transform:translateY(-5px); opacity:1; } }
+@media(max-width:640px) { .qs-assistant-floating-panel { right:10px; bottom:84px; width:calc(100vw - 20px); height:min(620px,calc(100vh - 105px)); } .qs-assistant-launcher { right:15px; bottom:15px; min-height:50px; } .qs-assistant-page { min-height:calc(100vh - 210px); } }
+@media(prefers-reduced-motion:reduce) { .qs-assistant-floating-panel,.qs-typing i { animation:none; } .qs-assistant-launcher,.qs-assistant-suggestions button { transition:none; } }
