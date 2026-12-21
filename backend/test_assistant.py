@@ -1,0 +1,128 @@
+import pytest
+from fastapi.testclient import TestClient
+
+import auth
+import db
+import services
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "assistant-test.sqlite3"))
+    monkeypatch.setenv("QS_AUTH_SECRET", "assistant-test-secret-at-least-32-characters")
+    monkeypatch.setenv("QS_STAFF_PASSWORD", "assistant-staff-password")
+    monkeypatch.setenv("QS_ADMIN_PASSWORD", "assistant-admin-password")
+    monkeypatch.setenv("QS_CLINICIAN_PASSWORD", "assistant-clinician-password")
+    db.init()
+
+    from main import app
+
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def create_patient(client, phone="9990007001"):
+    response = client.post(
+        "/join",
+        json={
+            "venue_id": "govt-hospital-hyderabad",
+            "name": "Assistant Test Patient",
+            "phone": phone,
+            "priority": False,
+            "travel_min": 10,
+        },
+    )
+    assert response.status_code == 200
+    return response.json()
+
+
+def test_public_assistant_returns_only_aggregate_queue_data(client):
+    patient = create_patient(client)
+    response = client.post(
+        "/assistant/chat",
+        json={
+            "message": "How busy is the hospital?",
+            "venue_id": "govt-hospital-hyderabad",
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["role"] == "public"
+    assert "waiting" in data["reply"].lower()
+    assert patient["name"] not in data["reply"]
+    assert str(patient["token_id"]) not in data["reply"]
+
+
+def test_patient_assistant_is_scoped_to_authenticated_token(client):
+    patient = create_patient(client)
+    response = client.post(
+        "/assistant/chat",
+        headers={"Authorization": "Bearer " + patient["access_key"]},
+        json={
+            "message": "What is my token status?",
+            "patient_token_id": str(patient["token_id"]),
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["role"] == "patient"
+    assert f"#{patient['number']}" in data["reply"]
+    assert "estimated wait" in data["reply"].lower()
+
+
+def test_patient_assistant_rejects_another_users_key(client):
+    patient = create_patient(client, "9990007002")
+    response = client.post(
+        "/assistant/chat",
+        headers={"Authorization": "Bearer incorrect-patient-key"},
+        json={
+            "message": "Show my status",
+            "patient_token_id": str(patient["token_id"]),
+        },
+    )
+
+    assert response.status_code == 403
+
+
+@pytest.mark.parametrize("role", ["staff", "admin"])
+def test_staff_and_admin_assistant_require_valid_role_sessions(client, role):
+    create_patient(client, "9990007003" if role == "staff" else "9990007004")
+    response = client.post(
+        "/assistant/chat",
+        headers={"Authorization": "Bearer " + auth.make_session(role)},
+        json={
+            "message": "Summarise the current queue",
+            "venue_id": "govt-hospital-hyderabad",
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["role"] == role
+    assert "patients waiting" in data["reply"]
+
+
+def test_clinician_assistant_returns_aggregate_review_counts_only(client):
+    patient = create_patient(client, "9990007005")
+    services.create_clinical_intake(
+        patient["token_id"],
+        {
+            "chief_complaint": "Synthetic test complaint",
+            "symptoms": "Synthetic test symptoms",
+            "vital_signs": {},
+        },
+    )
+
+    response = client.post(
+        "/assistant/chat",
+        headers={"Authorization": "Bearer " + auth.make_session("clinician")},
+        json={"message": "Are there pending clinical reviews?"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["role"] == "clinician"
+    assert "pending review" in data["reply"].lower()
+    assert patient["name"] not in data["reply"]
