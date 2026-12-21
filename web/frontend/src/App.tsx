@@ -8,9 +8,10 @@ import {
 } from 'lucide-react'
 import api, { errorMessage } from './api'
 import ObservationPage from './ObservationPage'
+import QueueSenseAssistant from './QueueSenseAssistant'
 import './App.css'
 
-type Page = 'Dashboard' | 'Patient Intake' | 'Patient Queue' | 'Patient Tracking' | 'Clinician Review' | 'Observation Watch' | 'Venue Controls' | 'Capacity Intelligence' | 'Safety Rules' | 'Model Evaluation'
+type Page = 'Dashboard' | 'Patient Intake' | 'Patient Queue' | 'Patient Tracking' | 'Clinician Review' | 'Observation Watch' | 'Venue Controls' | 'Capacity Intelligence' | 'Safety Rules' | 'Model Evaluation' | 'AI Assistant'
 type Venue = { id: string; name: string; status: string; is_open?: boolean | number; notice?: string; delay_min?: number; counters?: number; avg_service?: number }
 type QueueSummary = { venue_id: string; name: string; status: string; notice: string; delay_min: number; waiting: number; serving: number; counters: number }
 type QueueToken = { id: string | number; number: number; name: string; phone: string; priority: number; travel_min: number; status: string; joined_at: string; called_at?: string | null; triage_level?: number | null; department?: string | null; clinical_status?: string | null; red_flag_codes?: string[] }
@@ -23,6 +24,7 @@ const pages: { section: string; items: { name: Page; icon: typeof LayoutDashboar
   { section: 'WORKSPACE', items: [{ name: 'Dashboard', icon: LayoutDashboard }, { name: 'Patient Intake', icon: ClipboardList }, { name: 'Patient Queue', icon: Users }, { name: 'Patient Tracking', icon: Ticket }] },
   { section: 'CLINICAL', items: [{ name: 'Clinician Review', icon: Stethoscope }, { name: 'Observation Watch', icon: HeartPulse }] },
   { section: 'OPERATIONS', items: [{ name: 'Venue Controls', icon: Settings }, { name: 'Capacity Intelligence', icon: Gauge }, { name: 'Safety Rules', icon: ShieldCheck }, { name: 'Model Evaluation', icon: Activity }] },
+  { section: 'ASSISTANCE', items: [{ name: 'AI Assistant', icon: MessageSquare }] }, 
 ]
 const descriptions: Record<Page, string> = {
   Dashboard: 'Live outpatient department operations and queue overview.',
@@ -35,6 +37,7 @@ const descriptions: Record<Page, string> = {
   'Capacity Intelligence': 'Operational workload, uncertainty-aware wait estimates and isolated what-if scenarios.',
   'Safety Rules': 'Operational safety boundaries and human oversight.',
   'Model Evaluation': 'What is currently available for model evaluation in this build.',
+  'AI Assistant': 'Role-aware help for patients, staff and clinicians, grounded in QueueSense data.',
 }
 const readPatients = (): PatientSession[] => {
   try { return JSON.parse(sessionStorage.getItem('qs_patient_sessions') || '[]') as PatientSession[] } catch { return [] }
@@ -338,9 +341,11 @@ function App() {
           {page === 'Capacity Intelligence' && <CapacityPage venueId={venueId} loggedIn={!!staffToken} />}
           {page === 'Safety Rules' && <SafetyPage />}
           {page === 'Model Evaluation' && <ModelPage />}
+          {page === 'AI Assistant' && <QueueSenseAssistant mode="page" venueId={venueId} staffToken={staffToken} clinicianToken={clinicianToken} staffRole={staffRole} patient={activePatient} /> }
           <footer className="app-footer"><div><span className="footer-dot" />QueueSense Queue Management</div><span>Operational support software · Human oversight required</span></footer>
         </div>
       </main>
+      <QueueSenseAssistant mode="floating" venueId={venueId} staffToken={staffToken} clinicianToken={clinicianToken} staffRole={staffRole} patient={activePatient} onOpenPage={() => navigate('AI Assistant')} />
     </div>
   )
 }

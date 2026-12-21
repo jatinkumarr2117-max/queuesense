@@ -33,6 +33,7 @@ import services
 import capacity_intelligence
 import observations
 import advanced_operations
+from assistant import router as assistant_router
 from loop import alert_loop
 
 
@@ -94,6 +95,8 @@ app = FastAPI(
     version="2.0.0",
     lifespan=lifespan
 )
+
+app.include_router(assistant_router)
 
 
 origins = [
