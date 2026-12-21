@@ -23,7 +23,7 @@ router = APIRouter(prefix="/assistant", tags=["assistant"])
 
 class HistoryMessage(BaseModel):
     role: Literal["user", "assistant"]
-    content: str = Field(min_length=1, max_length=1200)
+    content: str = Field(min_length=1, max_length=2400)
 
 
 class ChatRequest(BaseModel):
