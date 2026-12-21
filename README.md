@@ -105,7 +105,10 @@
 - Responses are grounded in current QueueSense records and identify their information source.
 - The assistant is read-only: it does not call the next patient, cancel tokens, change queue priority, edit clinical assessments or perform other workflow mutations.
 - It does not diagnose, recommend treatment, autonomously triage or assign emergency priority. Urgent medical concerns must be taken directly to hospital staff.
-- This release uses deterministic intent-based responses, not a generative LLM. It makes no external AI-provider calls.
+- Optional OpenAI Responses API language layer (`OPENAI_API_KEY`, `QS_AI_MODEL`) for natural-language explanations and short conversation context. If no key is configured or the provider is unavailable, the deterministic assistant remains available.
+- The LLM receives only role-scoped aggregate queue data or the authenticated patient's own token status; it has no database connection, tools, or workflow-mutation capability. Conversation history is kept in the browser and sent as a bounded context window; QueueSense does not persist chat transcripts. Provider requests set `store=false`; review the provider's current data-handling terms before enabling this with real data.
+- Medical advice and urgent-symptom prompts are intercepted before the LLM. The assistant does not diagnose, recommend treatment, autonomously triage or assign emergency priority. Urgent medical concerns must be taken directly to hospital staff or emergency services.
+- Queue changes and clinical decisions remain explicit, permission-checked actions in the existing QueueSense workflows.
 
 ## System architecture
 
@@ -145,6 +148,7 @@ The main FastAPI application can serve the production-built frontend from `web/f
 | API | Python, FastAPI, Uvicorn |
 | Database | SQLite with WAL mode |
 | Validation | Pydantic |
+| Assistant LLM | OpenAI Python SDK / Responses API (optional, backend-only) |
 | Document extraction | PyMuPDF, Pillow, pytesseract, Tesseract OCR |
 | Triage ML | scikit-learn, NumPy, pandas, joblib |
 | Wait-time ML | LightGBM, scikit-learn, NumPy, pandas |
@@ -273,6 +277,8 @@ The root `.env.example` documents the supported settings.
 | `QS_ADMIN_PASSWORD` | Yes for admin login | Shared administrator demonstration password. |
 | `QS_CLINICIAN_PASSWORD` | Yes for clinician login | Shared clinician demonstration password. |
 | `QS_CORS_ORIGINS` | Deployment-specific | Comma-separated list of permitted browser origins. |
+| `OPENAI_API_KEY` | Optional | Backend-only OpenAI API key for the LLM language layer. Leave empty to use deterministic responses. Never expose this key to the frontend. |
+| `QS_AI_MODEL` | No | OpenAI model name; defaults to `gpt-4.1-mini`. |
 | `QS_DB` | No | SQLite database path. Defaults to `backend/queue.db`. |
 | `QS_TESSERACT_LANG` | No | Tesseract language selection; defaults to `eng`. For example, `eng+hin` requires the Hindi traineddata pack. |
 

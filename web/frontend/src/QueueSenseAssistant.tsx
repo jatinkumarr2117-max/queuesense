@@ -13,7 +13,7 @@ type Props = {
   patient: PatientSession | null
   onOpenPage?: () => void
 }
-type ChatMessage = { id: number; role: 'assistant' | 'user'; text: string; source?: string }
+type ChatMessage = { id: number; role: 'assistant' | 'user'; text: string; source?: string; engine?: 'openai' | 'deterministic' | 'safety' }
 
 const suggestions = {
   public: ['How busy is the hospital right now?', 'How can I track my queue token?', 'Where can I find hospital information?'],
@@ -60,12 +60,14 @@ export default function QueueSenseAssistant({ mode, venueId, staffToken, clinici
     setBusy(true)
     try {
       const token = patient?.accessKey || clinicianToken || staffToken
-      const response = await api.post<{ reply: string; role: string; source: string }>('/assistant/chat', {
+      const history = messages.slice(-8).map(item => ({ role: item.role, content: item.text }))
+      const response = await api.post<{ reply: string; role: string; source: string; engine?: 'openai' | 'deterministic' | 'safety' }>('/assistant/chat', {
         message,
         venue_id: venueId || undefined,
         patient_token_id: patient?.tokenId,
+        history,
       }, token ? { headers: { Authorization: 'Bearer ' + token } } : undefined)
-      setMessages(current => [...current, { id: Date.now() + 1, role: 'assistant', text: response.data.reply, source: response.data.source }])
+      setMessages(current => [...current, { id: Date.now() + 1, role: 'assistant', text: response.data.reply, source: response.data.source, engine: response.data.engine }])
     } catch (cause) {
       setError(errorMessage(cause))
     } finally {
@@ -102,7 +104,7 @@ export default function QueueSenseAssistant({ mode, venueId, staffToken, clinici
         </div>}
         {messages.map(item => <div className={'qs-chat-row ' + item.role} key={item.id}>
           {item.role === 'assistant' && <span className="qs-message-mark"><Hospital size={14}/></span>}
-          <div className="qs-chat-bubble">{item.text}{item.source && <small>Information source: {item.source}</small>}</div>
+          <div className="qs-chat-bubble">{item.text}{item.source && <small>Information source: {item.source}</small>}{item.role === 'assistant' && item.engine && <small>{item.engine === 'openai' ? 'AI-generated · grounded in live QueueSense data' : item.engine === 'safety' ? 'Safety guidance' : 'Verified guided response · live QueueSense data'}</small>}</div>
         </div>)}
         {busy && <div className="qs-chat-row assistant"><span className="qs-message-mark"><Hospital size={14}/></span><div className="qs-chat-bubble qs-typing"><i/><i/><i/></div></div>}
       </div>
