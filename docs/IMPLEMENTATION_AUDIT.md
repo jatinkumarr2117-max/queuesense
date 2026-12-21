@@ -8,8 +8,8 @@ This is a source-code and CI inventory, not a clinical, privacy or security cert
 
 | Area | Current implementation | Remaining gap |
 |---|---|---|
-| Frontend | React 19, TypeScript and Vite; Dashboard, Patient Intake, Patient Queue, Patient Tracking, Clinician Review, Observation Watch, Venue Controls, Capacity Intelligence, Safety Rules and Model Evaluation | No separate fully featured nurse/admin/patient application shells; role-aware navigation and accessibility need further refinement. |
-| API | FastAPI routes, OpenAPI docs, health endpoint, role-protected operations and patient-token access | Add broader API contract and end-to-end tests. |
+| Frontend | React 19, TypeScript and Vite; core queue/clinical/operations workspaces plus floating and full-page role-aware QueueSense Assistant | No separate fully featured nurse/admin/patient application shells; manual browser walkthrough and broader accessibility review remain. |
+| API | FastAPI routes, OpenAPI docs, health endpoint, role-protected operations, patient-token access and a read-only role-aware assistant endpoint | Broader browser end-to-end, concurrency and deployment smoke tests remain. |
 | Persistence | SQLite WAL, transactional queue operations, compatibility logic, clinical assessment/audit tables and time-stamped patient observation table | Add versioned migrations and a managed PostgreSQL deployment path before multi-instance production. |
 | Authentication | HMAC-signed role sessions for staff/admin/clinician using environment-configured shared passwords; patient access keys are stored as hashes | Demo-only. Add individual accounts, securely hashed passwords, session revocation, stronger rate limiting and identity governance. |
 | Patient registration | Government Hospital, Hyderabad demo venue, token generation, duplicate protection and hashed access key; staff/admin can submit up to 50 records with per-row outcomes and one-time credential return | Bulk endpoint is not idempotent and requires careful private credential handoff; add consent and further data-minimisation review before any real patient information is considered. |
@@ -28,12 +28,14 @@ This is a source-code and CI inventory, not a clinical, privacy or security cert
 | Waiting-time ML | LightGBM experiment trained on synthetic simulated queues; Capacity Intelligence optionally displays its estimate when model/dependencies are available | Synthetic only; not a validated real-world ETA. It does not affect queue order or clinical priority. |
 | Admin analytics | Venue controls, aggregate dashboard, capacity workspace and a 7–90 day aggregate historical operations endpoint with a responsive history panel | Historical filters are currently period-based; export, richer trend comparisons and staff workload analytics remain. |
 | Deployment | Multi-stage Dockerfile, Docker Compose with persistent SQLite volume, Render Blueprint, CI container build, plus SQLite online-backup and read-only verification scripts | No cloud deployment has been performed or smoke-tested. Current container is a single-instance demo using SQLite; backup restore/recovery has not yet been exercised. |
-| CI/testing | Backend workflow tests, frontend TypeScript/Vite build, high-severity npm audit, synthetic triage training/tests and Docker image build | Add browser end-to-end, concurrency, migration, backup/restore and deployment smoke tests. |
+| CI/testing | Backend flow and assistant role/privacy tests, frontend TypeScript/Vite build, high-severity npm audit, synthetic triage training/tests and Docker image build | Add browser end-to-end, concurrency, migration, backup/restore and deployment smoke tests. |
 
 ## 2. Verified workflow boundaries
 
 - Patient registration creates a token and returns a one-time access key; only the key hash is stored.
 - Public queue information is aggregate; token status and messages require the patient-specific access key.
+- QueueSense Assistant applies the same access boundaries: public aggregate queue only, patient-token-scoped status, authenticated staff/admin queue summaries, and aggregate-only clinician workload; assistant responses are read-only and non-cacheable.
+- Assistant responses are deterministic and intent-based in this release; no generative LLM or external AI-provider integration is enabled.
 - Staff queue actions require a staff/admin role session.
 - Clinical assessment worklist, suggestions, review and audit require clinician/admin authorization.
 - A clinical intake starts as pending_review and is not assigned a clinical priority automatically.
@@ -96,3 +98,14 @@ Mark a feature Completed and tested only when backend behaviour, frontend integr
 The advancement branch adds clinician-controlled department reassignment with a required reason and audit event, aggregate daily operational history (7–90 day window) with a Capacity Intelligence visualization, and SQLite online-backup plus read-only backup verification scripts. See [ADVANCEMENT_SPRINT.md](ADVANCEMENT_SPRINT.md) for details and explicit remaining blockers.
 
 The new endpoints and UI have not yet been validated. The full test and manual-review session is intentionally deferred until the implementation sprint is complete.
+
+
+## 7. QueueSense Assistant integration update (2026-12-21)
+
+- Added a floating hospital-help launcher and a dedicated assistant workspace.
+- Added role-aware backend responses for public, patient, staff, administrator and clinician sessions.
+- Patient requests are checked against the supplied patient token access key; staff/admin requests require a valid role session; clinician output is aggregate-only.
+- Assistant queue lookups are restricted to currently configured venues, and assistant responses receive no-store cache headers.
+- Added automated API tests for public aggregate privacy, patient-token isolation, staff/admin role sessions, clinician aggregate responses, venue restrictions and cache controls. CI now runs these assistant tests alongside the existing backend flow suite.
+- The assistant remains deterministic and read-only. It is not a generative LLM, and it does not make clinical decisions or mutate queue state.
+- Remaining release evidence: the new CI run must pass, followed by a manual browser walkthrough of all five roles. Production blockers in Section 3 remain unchanged.

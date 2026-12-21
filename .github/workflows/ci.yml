@@ -27,7 +27,7 @@ jobs:
           cache-dependency-path: backend/requirements.txt
       - run: python -m pip install --upgrade pip
       - run: pip install -r backend/requirements-dev.txt
-      - run: pytest backend/test_flow.py -q
+      - run: pytest backend/test_flow.py backend/test_assistant.py -q
 
   frontend:
     runs-on: ubuntu-latest
