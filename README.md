@@ -97,6 +97,16 @@
 - Optional LightGBM wait-time prediction component trained on synthetic queue simulations.
 - Wait-time predictions are operational experiments only. They do not determine clinical priority or change queue order.
 
+### QueueSense Assistant
+
+- Floating hospital-help launcher and a dedicated Assistant workspace.
+- Role-aware support for public visitors, patients, staff, administrators and clinicians.
+- Public responses contain aggregate queue information; patient responses require the patient's own token access key; staff/admin responses use existing role sessions; clinician responses expose aggregate review workload only.
+- Responses are grounded in current QueueSense records and identify their information source.
+- The assistant is read-only: it does not call the next patient, cancel tokens, change queue priority, edit clinical assessments or perform other workflow mutations.
+- It does not diagnose, recommend treatment, autonomously triage or assign emergency priority. Urgent medical concerns must be taken directly to hospital staff.
+- This release uses deterministic intent-based responses, not a generative LLM. It makes no external AI-provider calls.
+
 ## System architecture
 
 ```text
