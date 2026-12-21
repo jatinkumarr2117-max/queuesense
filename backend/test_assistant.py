@@ -144,3 +144,56 @@ def test_assistant_responses_are_not_cached(client):
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store, max-age=0"
     assert response.headers["pragma"] == "no-cache"
+
+def test_assistant_safety_responses_bypass_the_llm(client, monkeypatch):
+    import assistant
+
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setattr(
+        assistant, "_llm_answer",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("LLM must not run")),
+    )
+    response = client.post(
+        "/assistant/chat",
+        json={"message": "I have chest pain, what should I do?"},
+    )
+    assert response.status_code == 200
+    assert response.json()["engine"] == "safety"
+    assert "emergency services" in response.json()["reply"].lower()
+
+    medical = client.post(
+        "/assistant/chat",
+        json={"message": "Can you diagnose my symptoms?"},
+    )
+    assert medical.status_code == 200
+    assert medical.json()["engine"] == "safety"
+
+
+def test_llm_receives_only_scoped_context_and_disables_provider_storage(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    import assistant
+
+    captured = {}
+
+    class FakeResponses:
+        def create(self, **kwargs):
+            captured.update(kwargs)
+            return SimpleNamespace(output_text="There are two people waiting.")
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            captured["client_options"] = kwargs
+            self.responses = FakeResponses()
+
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setitem(sys.modules, "openai", SimpleNamespace(OpenAI=FakeClient))
+    answer = assistant._llm_answer(
+        "How busy is it?",
+        [],
+        {"access_scope": "public aggregate queue information", "waiting_count": 2},
+    )
+    assert answer == "There are two people waiting."
+    assert captured["store"] is False
+    assert captured["max_output_tokens"] == 350
+    assert "waiting_count" in captured["input"][0]["content"]
