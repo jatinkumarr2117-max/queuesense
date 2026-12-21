@@ -60,7 +60,8 @@ export default function QueueSenseAssistant({ mode, venueId, staffToken, clinici
     setBusy(true)
     try {
       const token = patient?.accessKey || clinicianToken || staffToken
-      const history = messages.slice(-8).map(item => ({ role: item.role, content: item.text }))\n      const response = await api.post<{ reply: string; role: string; source: string; engine?: 'openai' | 'deterministic' | 'safety' }>('/assistant/chat', {
+      const history = messages.slice(-8).map(item => ({ role: item.role, content: item.text }))
+      const response = await api.post<{ reply: string; role: string; source: string; engine?: 'openai' | 'deterministic' | 'safety' }>('/assistant/chat', {
         message,
         venue_id: venueId || undefined,
         patient_token_id: patient?.tokenId,
