@@ -29,13 +29,22 @@ def _role(authorization: str | None):
         return None
 
 
+def _known_venue_id(venue_id):
+    venues = services.venue_list()
+    if not venues:
+        return None
+    allowed = {venue["id"] for venue in venues}
+    selected = venue_id or venues[0]["id"]
+    if selected not in allowed:
+        raise HTTPException(404, "Venue not found.")
+    return selected
+
+
 def _public_queue(venue_id):
-    if not venue_id:
-        venues = services.venue_list()
-        if not venues:
-            return None
-        venue_id = venues[0]["id"]
-    return services.public_queue(venue_id)
+    selected = _known_venue_id(venue_id)
+    if not selected:
+        return None
+    return services.public_queue(selected)
 
 
 @router.post("/chat")
@@ -71,9 +80,10 @@ def chat(body: ChatRequest, authorization: str | None = Header(default=None)):
         return {"reply": answer, "role": "patient", "source": "authenticated patient token"}
 
     if role in {"staff", "admin"}:
-        if not body.venue_id:
+        selected_venue_id = _known_venue_id(body.venue_id)
+        if not selected_venue_id:
             raise HTTPException(400, "Select a venue before asking about staff operations.")
-        queue = services.staff_queue(body.venue_id)
+        queue = services.staff_queue(selected_venue_id)
         tokens = queue.get("tokens", [])
         waiting = [item for item in tokens if item.get("status") == "waiting"]
         serving = [item for item in tokens if item.get("status") == "serving"]
