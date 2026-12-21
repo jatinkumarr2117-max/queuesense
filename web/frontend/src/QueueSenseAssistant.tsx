@@ -19,6 +19,7 @@ const suggestions = {
   public: ['How busy is the hospital?', 'How do I track my token?', 'What can QueueSense do?'],
   patient: ['How many people are ahead of me?', 'What is my estimated wait?', 'Where do I check my token?'],
   staff: ['Show current queue status', 'Which department is busiest?', 'What does pending review mean?'],
+  admin: ['Show current queue status', 'Which department is busiest?', 'What does pending review mean?'],
   clinician: ['Show my review workload', 'Are there pending clinical reviews?', 'Where can I see observations?'],
 }
 
