@@ -65,6 +65,7 @@ export default function QueueSenseAssistant({ mode, venueId, staffToken, clinici
         message,
         venue_id: venueId || undefined,
         patient_token_id: patient?.tokenId,
+        history,
       }, token ? { headers: { Authorization: 'Bearer ' + token } } : undefined)
       setMessages(current => [...current, { id: Date.now() + 1, role: 'assistant', text: response.data.reply, source: response.data.source, engine: response.data.engine }])
     } catch (cause) {
