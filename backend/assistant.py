@@ -10,7 +10,7 @@ import logging
 import os
 from typing import Literal
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from auth import require_customer, verify_session
@@ -156,7 +156,10 @@ def _respond(message: str, role: str, source: str, context: dict,
 
 
 @router.post("/chat")
-def chat(body: ChatRequest, authorization: str | None = Header(default=None)):
+def chat(body: ChatRequest, request: Request, authorization: str | None = Header(default=None)):
+    # Protect the public endpoint and bound LLM spend per client IP.
+    from main import rate_limit
+    rate_limit(request, "assistant-chat", limit=20, window=60)
     question = body.message.strip()
     lowered = question.casefold()
     role = _role(authorization)
