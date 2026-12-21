@@ -126,3 +126,21 @@ def test_clinician_assistant_returns_aggregate_review_counts_only(client):
     assert data["role"] == "clinician"
     assert "pending review" in data["reply"].lower()
     assert patient["name"] not in data["reply"]
+
+
+def test_public_assistant_rejects_unconfigured_venue_ids(client):
+    response = client.post(
+        "/assistant/chat",
+        json={"message": "How busy is this place?", "venue_id": "legacy-clinic"},
+    )
+    assert response.status_code == 404
+
+
+def test_assistant_responses_are_not_cached(client):
+    response = client.post(
+        "/assistant/chat",
+        json={"message": "How busy is the hospital?"},
+    )
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store, max-age=0"
+    assert response.headers["pragma"] == "no-cache"
