@@ -16,7 +16,7 @@ type Props = {
 type ChatMessage = { id: number; role: 'assistant' | 'user'; text: string; source?: string; engine?: 'openai' | 'deterministic' | 'safety' }
 
 function renderInline(text: string) {
-  const parts = text.split(/(`[^`]+\`|\*\*[^*]+\*\*|\\*[^*]+\\*)/g)
+  const parts = text.split(/(`[^`]+\`|\*\*[^*]+\*\*|\*[^*]+\*)/g)
   return parts.map((part, index) => {
     if (part.startsWith('`') && part.endsWith('`')) return <code className="qs-inline-code" key={index}>{part.slice(1, -1)}</code>
     if (part.startsWith('**') && part.endsWith('**')) return <strong key={index}>{part.slice(2, -2)}</strong>
