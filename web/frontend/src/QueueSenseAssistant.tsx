@@ -30,12 +30,12 @@ function renderAssistantText(text: string) {
   return <div className="qs-assistant-markdown">{blocks.map((block, index) => {
     const trimmed = block.trim()
     if (!trimmed) return null
-    const code = trimmed.match(/^\`\`\`([\\w+-]*)\n([\\s\\S]*?)\n?\`\`\`$/)
+    const code = trimmed.match(/^\`\`\`([\w+-]*)\n([\s\S]*?)\n?\`\`\`$/)
     if (code) return <pre className="qs-code-block" key={index}><div className="qs-code-language">{code[1] || 'code'}</div><code>{code[2]}</code></pre>
     const lines = trimmed.split('\n')
-    if (lines.every(line => /^\\s*[-*]\\s+/.test(line))) return <ul key={index}>{lines.map((line, i) => <li key={i}>{renderInline(line.replace(/^\\s*[-*]\\s+/, ''))}</li>)}</ul>
-    if (lines.every(line => /^\\s*\\d+[.)]\\s+/.test(line))) return <ol key={index}>{lines.map((line, i) => <li key={i}>{renderInline(line.replace(/^\\s*\\d+[.)]\\s+/, ''))}</li>)}</ol>
-    const heading = trimmed.match(/^(#{1,3})\\s+(.+)$/)
+    if (lines.every(line => /^\s*[-*]\s+/.test(line))) return <ul key={index}>{lines.map((line, i) => <li key={i}>{renderInline(line.replace(/^\s*[-*]\s+/, ''))}</li>)}</ul>
+    if (lines.every(line => /^\s*\d+[.)]\s+/.test(line))) return <ol key={index}>{lines.map((line, i) => <li key={i}>{renderInline(line.replace(/^\s*\d+[.)]\s+/, ''))}</li>)}</ol>
+    const heading = trimmed.match(/^(#{1,3})\s+(.+)$/)
     if (heading) {
       const Tag = heading[1].length === 1 ? 'h3' : heading[1].length === 2 ? 'h4' : 'h5'
       return <Tag key={index}>{renderInline(heading[2])}</Tag>
