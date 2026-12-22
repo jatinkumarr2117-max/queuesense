@@ -196,5 +196,7 @@ def test_llm_receives_only_scoped_context_and_disables_provider_storage(monkeypa
     )
     assert answer == "There are two people waiting."
     assert captured["store"] is False
-    assert captured["max_output_tokens"] == 350
+    assert captured["max_output_tokens"] == 1200
+    assert "general knowledge" in captured["instructions"]
+    assert "permission-scoped JSON context" in captured["instructions"]
     assert "waiting_count" in captured["input"][0]["content"]
